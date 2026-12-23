@@ -27,6 +27,8 @@ npm run build     # hasil: dist/index.html, bisa dibuka langsung
 | Esc | Jeda; di dialog: lewati cerita |
 | Enter | Lanjut dialog, atau pilih tombol utama di menu |
 
+Di HP dan tablet muncul keyboard di layar, lengkap dengan Enter; dialog punya tombol Lanjut dan Lewati.
+
 - Kata dengan awalan sama (`APEL`, `APUNG`) kena tembak bersamaan. Huruf pembeda menentukan targetnya,
   dan zombie yang gugur harus diketik lagi dari awal.
 - Huruf salah tidak menembak dan tidak menghapus progres.

@@ -193,6 +193,10 @@ summary { cursor: pointer; padding: 6px 0; }
 .keys { position: absolute; inset: auto 0 0; padding: 8px 4px 10px; background: rgb(20 10 36 / .85); display: grid; gap: 6px; }
 .keys div { display: flex; justify-content: center; gap: 4px; }
 .keys button { flex: 0 1 44px; height: 46px; padding: 0; border: 0; border-radius: 8px; background: var(--edge); font: 400 20px var(--show); touch-action: manipulation; }
+.keys .enter { background: var(--slime); color: var(--ink); }
+.acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.acts button { min-height: 44px; padding: 6px 18px; border: 2.5px solid var(--ink); border-radius: 11px; background: transparent; color: var(--ink); touch-action: manipulation; }
+.acts .next { background: var(--slime); }
 .touch .screen { bottom: 172px; }
 .touch .dialog { bottom: 180px; }
 

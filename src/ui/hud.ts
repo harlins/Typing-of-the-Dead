@@ -53,6 +53,7 @@ export class Hud {
   private menu: { engine: TypingEngine<{ keys: string }>; items: { keys: string; el: HTMLElement; pick: () => void }[]; enter: (() => void) | null } | null = null;
   private advance: (() => void) | null = null;
   private skip: (() => void) | null = null;
+  private touch = matchMedia('(pointer: coarse)').matches;
   /** Dipanggil tiap tombol menu ditekan (untuk suara). */
   onMenuKey: (ok: boolean) => void = () => {};
   onLetter: (c: string) => void = () => {};
@@ -74,20 +75,22 @@ export class Hud {
     this.tip.setAttribute('role', 'status');
     root.append(this.tagLayer, this.popLayer, this.bar, this.bossBox, this.tip, this.banner, this.dialog, this.screen);
     this.show(false);
-    if (matchMedia('(pointer: coarse)').matches) this.touchKeys();
+    if (this.touch) this.touchKeys();
   }
 
   private touchKeys() {
     const pad = el('div', 'keys');
-    for (const r of ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<']) {
+    for (const r of ['QWERTYUIOP', 'ASDFGHJKL>', 'ZXCVBNM<']) {
       const line = el('div');
       for (const c of r) {
-        const b = el('button', '', c === '<' ? '⌫' : c);
+        const b = el('button', c === '>' ? 'enter' : '', c === '<' ? '⌫' : c === '>' ? '↵' : c);
         b.type = 'button';
         if (c === '<') b.setAttribute('aria-label', 'Hapus');
+        if (c === '>') b.setAttribute('aria-label', 'Enter');
         b.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           if (c === '<') this.onBackspace();
+          else if (c === '>') this.key('Enter');
           else this.onLetter(c);
         });
         line.append(b);
@@ -219,6 +222,20 @@ export class Hud {
 
   // ---------------------------------------------------------------- dialog
 
+  /** Layar sentuh tidak punya Enter/Esc, jadi dialog diberi tombol sendiri. */
+  private dialogButtons(): HTMLElement {
+    const make = (text: string, cls: string, act: () => void) => {
+      const b = el('button', cls, text);
+      b.type = 'button';
+      b.addEventListener('click', (e) => {
+        e.stopPropagation(); // kotak dialognya sendiri juga bisa diketuk
+        act();
+      });
+      return b;
+    };
+    return el('div', 'acts', make('Lewati', '', () => this.skip?.()), make('Lanjut', 'next', () => this.advance?.()));
+  }
+
   /** Tampilkan satu baris dialog; selesai saat pemain melanjutkan. true = lewati semua. */
   say(name: string, portrait: string, text: string, signal: AbortSignal, onChar: () => void): Promise<boolean> {
     return new Promise((resolve, reject) => {
@@ -226,7 +243,7 @@ export class Hud {
       img.src = portrait;
       img.alt = '';
       const body = el('p');
-      this.dialog.replaceChildren(img, el('div', '', el('strong', '', name), body, el('small', '', 'Enter lanjut · Esc lewati')));
+      this.dialog.replaceChildren(img, el('div', '', el('strong', '', name), body, this.touch ? this.dialogButtons() : el('small', '', 'Enter lanjut · Esc lewati')));
       this.dialog.classList.add('on');
       let n = 0;
       const timer = setInterval(() => {
