@@ -1,0 +1,15 @@
+# Changelog
+
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- Game lengkap: lima stage dengan cerita, lima bos, sepuluh jenis zombie, dan tiga tingkat kesulitan.
+- Aturan ketik dengan awalan bersama, penguncian target, dan Backspace untuk pindah target.
+- Life bar, kotak P3K, tabung gas yang meledak, dan barrel oli yang melambatkan zombie.
+- Analitik mengetik: Indeks Ketik, WPM, akurasi, ritme, peta huruf lemah, dan latihan adaptif.
+- Papan skor lokal dan server skor opsional (Node + SQLite).
+- Dashboard statistik di `/totd`: jumlah permainan, leaderboard, analisis per level, perangkat, dan pemasangan PWA.
+- PWA: tombol PASANG di menu awal, main offline, dan update otomatis di antara level tanpa kehilangan permainan.
+- Workflow deploy ke GitHub Pages serta contoh konfigurasi nginx dan systemd.

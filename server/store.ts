@@ -1,0 +1,199 @@
+/** Penyimpanan dan validasi: skor, permainan, hasil per stage, dan pemasangan PWA. */
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export interface Score {
+  id: string;
+  name: string;
+  score: number;
+  /** 1..5, atau 6 kalau tamat. */
+  stage: number;
+  difficulty: number;
+  wpm: number;
+  accuracy: number;
+  index: number;
+  at: number;
+}
+
+export const PLATFORMS = ['android', 'ios', 'web'] as const;
+export const OUTCOMES = ['clear', 'dead', 'quit'] as const;
+export const STAGE_COUNT = 5;
+const MAX_EVENTS = 50;
+/** Hari di dashboard dihitung menurut WIB. */
+const WIB = 7 * 3_600_000;
+const DAY = 86_400_000;
+
+type Row = Record<string, unknown>;
+const isRow = (v: unknown): v is Row => typeof v === 'object' && v !== null;
+const num = (o: Row, k: string, min: number, max: number, int = true): number | null => {
+  const n = o[k];
+  return typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max && (!int || Number.isInteger(n)) ? n : null;
+};
+const isId = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{8,64}$/.test(v);
+const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null => list.find((x) => x === v) ?? null;
+
+/** Validasi bentuk dan batas wajar. Mengembalikan null kalau ditolak. */
+export function parseScore(o: unknown, now = Date.now()): Score | null {
+  if (!isRow(o)) return null;
+  const name = typeof o.name === 'string' ? o.name.trim().toUpperCase() : '';
+  if (!/^[A-Z0-9 ._-]{1,12}$/.test(name) || !isId(o.id)) return null;
+  const score = num(o, 'score', 0, 2_000_000), stage = num(o, 'stage', 1, STAGE_COUNT + 1), difficulty = num(o, 'difficulty', 0, 2);
+  const wpm = num(o, 'wpm', 0, 300, false), accuracy = num(o, 'accuracy', 0, 1, false), index = num(o, 'index', 0, 100);
+  const at = num(o, 'at', 1_600_000_000_000, now + DAY);
+  if (score === null || stage === null || difficulty === null || wpm === null || accuracy === null || index === null || at === null) return null;
+  return { id: o.id, name, score, stage, difficulty, wpm, accuracy, index, at };
+}
+
+export interface StageStat {
+  stage: number;
+  plays: number;
+  clear: number;
+  dead: number;
+  quit: number;
+  /** Rata-rata percobaan yang cukup banyak ketikannya; null kalau belum ada. */
+  wpm: number | null;
+  accuracy: number | null;
+  /** Rata-rata detik untuk menamatkan stage. */
+  seconds: number | null;
+}
+export interface PlatformStat {
+  platform: (typeof PLATFORMS)[number];
+  devices: number;
+  runs: number;
+  /** Permainan yang dibuka dari aplikasi terpasang. */
+  pwaRuns: number;
+  installs: number;
+}
+export interface Stats {
+  /** 0 = sejak awal. */
+  days: number;
+  totals: { runs: number; devices: number; installs: number; finished: number; seconds: number };
+  timeline: { unit: 'day' | 'month'; points: { key: string; runs: number }[] };
+  stages: StageStat[];
+  platforms: PlatformStat[];
+  leaderboard: Score[];
+}
+
+export class Store {
+  private db: DatabaseSync;
+
+  constructor(path: string) {
+    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+    this.db = new DatabaseSync(path);
+    this.db.exec(`PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS scores (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, difficulty INTEGER NOT NULL,
+        wpm REAL NOT NULL, accuracy REAL NOT NULL, idx INTEGER NOT NULL, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS scores_rank ON scores (score DESC, at ASC);
+      CREATE TABLE IF NOT EXISTS runs (
+        id TEXT PRIMARY KEY, client TEXT NOT NULL, platform TEXT NOT NULL, pwa INTEGER NOT NULL,
+        difficulty INTEGER NOT NULL, stage INTEGER NOT NULL, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS runs_at ON runs (at);
+      CREATE TABLE IF NOT EXISTS stages (
+        run TEXT NOT NULL, stage INTEGER NOT NULL, client TEXT NOT NULL, difficulty INTEGER NOT NULL, outcome TEXT NOT NULL,
+        seconds INTEGER NOT NULL, keys INTEGER NOT NULL, wpm REAL NOT NULL, accuracy REAL NOT NULL, kills INTEGER NOT NULL,
+        revives INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (run, stage));
+      CREATE INDEX IF NOT EXISTS stages_at ON stages (at);
+      CREATE TABLE IF NOT EXISTS installs (client TEXT PRIMARY KEY, platform TEXT NOT NULL, at INTEGER NOT NULL);`);
+  }
+
+  close() {
+    this.db.close();
+  }
+
+  /** OR IGNORE: kiriman ulang dari browser yang sempat offline tidak dobel. */
+  addScore(s: Score) {
+    this.db.prepare('INSERT OR IGNORE INTO scores VALUES (?,?,?,?,?,?,?,?,?)').run(s.id, s.name, s.score, s.stage, s.difficulty, s.wpm, s.accuracy, s.index, s.at);
+  }
+
+  topScores(limit: number, since = 0): Score[] {
+    return this.db.prepare('SELECT id, name, score, stage, difficulty, wpm, accuracy, idx AS "index", at FROM scores WHERE at >= ? ORDER BY score DESC, at ASC LIMIT ?').all(since, limit) as unknown as Score[];
+  }
+
+  /**
+   * Simpan satu kiriman event dari satu perangkat. Event yang rusak dilewati;
+   * null berarti amplopnya sendiri tidak valid.
+   */
+  addEvents(body: unknown, now = Date.now()): number | null {
+    if (!isRow(body) || !isId(body.client) || !Array.isArray(body.events) || body.events.length > MAX_EVENTS) return null;
+    const platform = oneOf(PLATFORMS, body.platform);
+    if (!platform) return null;
+    let saved = 0;
+    this.db.exec('BEGIN');
+    try {
+      for (const e of body.events) if (isRow(e) && this.addEvent(body.client, platform, e, now)) saved++;
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+    return saved;
+  }
+
+  private addEvent(client: string, platform: string, e: Row, now: number): boolean {
+    // Jam perangkat bisa meleset; jangan sampai ada permainan "di masa depan".
+    const at = Math.min(now, num(e, 'at', 1_700_000_000_000, Number.MAX_SAFE_INTEGER) ?? now);
+    if (e.type === 'install') {
+      this.db.prepare('INSERT OR IGNORE INTO installs VALUES (?,?,?)').run(client, platform, at);
+      return true;
+    }
+    const stage = num(e, 'stage', 1, STAGE_COUNT), difficulty = num(e, 'difficulty', 0, 2);
+    if (!isId(e.run) || stage === null || difficulty === null) return false;
+    if (e.type === 'play') {
+      this.db.prepare('INSERT OR IGNORE INTO runs VALUES (?,?,?,?,?,?,?)').run(e.run, client, platform, e.pwa === true ? 1 : 0, difficulty, stage, at);
+      return true;
+    }
+    if (e.type !== 'stage') return false;
+    const outcome = oneOf(OUTCOMES, e.outcome);
+    const seconds = num(e, 'seconds', 0, 7200), keys = num(e, 'keys', 0, 20_000), wpm = num(e, 'wpm', 0, 300, false), accuracy = num(e, 'accuracy', 0, 1, false);
+    const kills = num(e, 'kills', 0, 1000), revives = num(e, 'revives', 0, 9);
+    if (!outcome || seconds === null || keys === null || wpm === null || accuracy === null || kills === null || revives === null) return false;
+    // Tab yang ditutup dilaporkan 'quit'. Kalau ternyata dibuka lagi dan diteruskan, hasil terakhir yang berlaku.
+    this.db.prepare(`INSERT INTO stages VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (run, stage) DO UPDATE SET
+      outcome = excluded.outcome, seconds = excluded.seconds, keys = excluded.keys, wpm = excluded.wpm, accuracy = excluded.accuracy,
+      kills = excluded.kills, revives = excluded.revives, at = excluded.at
+      WHERE client = excluded.client AND at <= excluded.at`)
+      .run(e.run, stage, client, difficulty, outcome, seconds, keys, wpm, accuracy, kills, revives, at);
+    return true;
+  }
+
+  stats(days: number, now = Date.now()): Stats {
+    const today = Math.floor((now + WIB) / DAY);
+    const since = days > 0 ? (today - days + 1) * DAY - WIB : 0;
+    const one = (sql: string) => this.db.prepare(sql).get(since) as Record<string, number>;
+    const all = (sql: string) => this.db.prepare(sql).all(since) as Record<string, string | number | null>[];
+
+    const runs = one('SELECT COUNT(*) AS n, COUNT(DISTINCT client) AS devices, MIN(at) AS first FROM runs WHERE at >= ?');
+    const played = one(`SELECT TOTAL(seconds) AS seconds, COUNT(CASE WHEN stage = ${STAGE_COUNT} AND outcome = 'clear' THEN 1 END) AS finished FROM stages WHERE at >= ?`);
+
+    const perStage = all(`SELECT stage, COUNT(*) AS plays, SUM(outcome = 'clear') AS clear, SUM(outcome = 'dead') AS dead, SUM(outcome = 'quit') AS quit,
+      AVG(CASE WHEN keys >= 25 THEN wpm END) AS wpm, AVG(CASE WHEN keys >= 25 THEN accuracy END) AS accuracy,
+      AVG(CASE WHEN outcome = 'clear' THEN seconds END) AS seconds FROM stages WHERE at >= ? GROUP BY stage`) as unknown as StageStat[];
+    const perPlatform = all('SELECT platform, COUNT(DISTINCT client) AS devices, COUNT(*) AS runs, SUM(pwa) AS pwaRuns FROM runs WHERE at >= ? GROUP BY platform');
+    const installs = all('SELECT platform, COUNT(*) AS n FROM installs WHERE at >= ? GROUP BY platform');
+    const platforms = PLATFORMS.map((platform) => {
+      const r = perPlatform.find((x) => x.platform === platform);
+      return { platform, devices: Number(r?.devices ?? 0), runs: Number(r?.runs ?? 0), pwaRuns: Number(r?.pwaRuns ?? 0), installs: Number(installs.find((x) => x.platform === platform)?.n ?? 0) };
+    });
+
+    return {
+      days,
+      totals: { runs: runs.n, devices: runs.devices, installs: platforms.reduce((s, p) => s + p.installs, 0), finished: played.finished, seconds: played.seconds },
+      timeline: this.timeline(since, days || Math.max(7, today - Math.floor(((runs.first ?? now) + WIB) / DAY) + 1), today),
+      stages: Array.from({ length: STAGE_COUNT }, (_, i) => perStage.find((s) => s.stage === i + 1) ?? { stage: i + 1, plays: 0, clear: 0, dead: 0, quit: 0, wpm: null, accuracy: null, seconds: null }),
+      platforms,
+      leaderboard: this.topScores(10, since),
+    };
+  }
+
+  /** Permainan per hari, atau per bulan kalau rentangnya panjang. Hari kosong tetap ada. */
+  private timeline(since: number, span: number, today: number): Stats['timeline'] {
+    const unit = span > 92 ? 'month' : 'day', len = unit === 'day' ? 10 : 7;
+    const rows = this.db.prepare(`SELECT substr(date((at + ${WIB}) / 1000, 'unixepoch'), 1, ${len}) AS key, COUNT(*) AS n FROM runs WHERE at >= ? GROUP BY key`).all(since) as { key: string; n: number }[];
+    const count = new Map(rows.map((r) => [r.key, r.n]));
+    const keys = new Set<string>();
+    for (let d = today - span + 1; d <= today; d++) keys.add(new Date(d * DAY).toISOString().slice(0, len));
+    return { unit, points: [...keys].map((key) => ({ key, runs: count.get(key) ?? 0 })) };
+  }
+}
