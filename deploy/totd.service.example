@@ -10,8 +10,8 @@ Environment=HOST=127.0.0.1
 Environment=PORT=8787
 Environment=BASE_PATH=/totd
 Environment=DB_PATH=/var/lib/totd/scores.db
-Environment=ALLOWED_ORIGINS=https://NAMA.github.io
-Environment=GAME_URL=https://NAMA.github.io/NAMA-REPO/
+Environment=ALLOWED_ORIGINS=https://harlins.github.io
+Environment=GAME_URL=https://harlins.github.io/Typing-of-the-Dead/
 StateDirectory=totd
 ExecStart=/usr/bin/node server/server.ts
 Restart=on-failure

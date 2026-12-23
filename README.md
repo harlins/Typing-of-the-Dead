@@ -8,6 +8,8 @@ Ditulis dengan TypeScript dan CSS saja: renderer WebGL2, model, efek, dan musik 
 Tidak ada library runtime maupun file aset selain dua font dan ikon aplikasi. Game-nya satu file HTML;
 berkas lain di `dist/` hanya untuk pemasangan sebagai aplikasi (PWA).
 
+**Main di sini: https://harlins.github.io/Typing-of-the-Dead/**
+
 ## Menjalankan
 
 Butuh Node 24 atau lebih baru.
@@ -72,7 +74,7 @@ Tanpa server, game tetap lengkap dan papan skor hanya berisi skor di browser itu
 `.env.production`, saat ini `https://demo.devoutsys.com/totd/api`.
 
 ```bash
-ALLOWED_ORIGINS=https://NAMA.github.io npm run server   # http://127.0.0.1:8787/totd
+ALLOWED_ORIGINS=https://harlins.github.io npm run server   # http://127.0.0.1:8787/totd
 VITE_SCORE_API= npm run build                           # build tanpa server
 ```
 
