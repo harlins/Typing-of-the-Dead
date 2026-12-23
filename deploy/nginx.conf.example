@@ -1,18 +1,16 @@
-# Contoh reverse proxy untuk server skor. Ganti nama domain dan lokasi sertifikat.
-# HTTPS wajib: halaman HTTPS (GitHub Pages / Vercel) tidak boleh memanggil API HTTP.
-server {
-    listen 443 ssl;
-    server_name skor.contoh.com;
-
-    ssl_certificate     /etc/letsencrypt/live/skor.contoh.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/skor.contoh.com/privkey.pem;
-
-    client_max_body_size 4k;
-
-    location /api/ {
-        proxy_pass http://127.0.0.1:8787;
-        proxy_set_header Host $host;
-        # Dipakai server untuk membatasi kiriman per IP.
-        proxy_set_header X-Real-IP $remote_addr;
-    }
+# Tambahkan ke dalam blok `server { ... }` HTTPS milik demo.devoutsys.com.
+# /totd       = dashboard statistik
+# /totd/api/  = API yang dipanggil game
+location = /totd {
+    proxy_pass http://127.0.0.1:8787;
+    proxy_set_header Host $host;
+}
+location /totd/ {
+    # Tanpa garis miring di akhir alamat. Kalau server game ada di mesin lain, ganti 127.0.0.1
+    # dengan IP mesin itu dan jalankan servernya dengan HOST=<IP LAN mesin itu>.
+    proxy_pass http://127.0.0.1:8787;
+    proxy_set_header Host $host;
+    # Dipakai server untuk membatasi kiriman per IP.
+    proxy_set_header X-Real-IP $remote_addr;
+    client_max_body_size 64k;
 }

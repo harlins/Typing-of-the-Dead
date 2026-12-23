@@ -1,3 +1,4 @@
+import { API, call, post } from './api';
 import { persist, save } from './storage';
 
 export interface ScoreEntry {
@@ -19,31 +20,15 @@ export interface Board {
   online: boolean;
 }
 
-/**
- * Alamat server skor, diatur saat build lewat VITE_SCORE_API,
- * mis. https://skor.contoh.com/api. Kosong berarti papan skor lokal saja.
- */
-const API = (import.meta.env.VITE_SCORE_API ?? '').replace(/\/$/, '');
 const TOP = 10;
 
 const rank = (a: ScoreEntry[]) => [...a].sort((x, y) => y.score - x.score || x.at - y.at);
 
-async function call(path: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(API + path, { ...init, signal: AbortSignal.timeout(4000) });
-  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
-  return res;
-}
-
-/** Kirim skor yang tertunda. Skor yang ditolak server (4xx) dibuang, sisanya dicoba lagi nanti. */
+/** Kirim skor yang tertunda. Skor yang isinya ditolak server dibuang, sisanya dicoba lagi nanti. */
 export async function flushScores(): Promise<void> {
   if (!API) return;
   for (const e of [...save.pending]) {
-    try {
-      await call('/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e) });
-    } catch (err) {
-      const status = (err as { status?: number }).status ?? 0;
-      if (status < 400 || status >= 500 || status === 429) return;
-    }
+    if (!(await post('/scores', e))) return;
     save.pending = save.pending.filter((p) => p.id !== e.id);
     persist();
   }

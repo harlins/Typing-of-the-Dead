@@ -1,5 +1,5 @@
 # Deploy ke GitHub Pages. Aktifkan sekali di Settings → Pages → Source: GitHub Actions.
-# Variabel repo opsional SCORE_API (mis. https://skor.contoh.com/api) menyalakan papan skor online.
+# Alamat API server diambil dari .env.production.
 name: Deploy ke GitHub Pages
 on:
   push:
@@ -27,8 +27,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-        env:
-          VITE_SCORE_API: ${{ vars.SCORE_API }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

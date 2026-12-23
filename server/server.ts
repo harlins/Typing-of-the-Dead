@@ -1,76 +1,46 @@
 /**
- * Server papan skor: Node ≥ 24, tanpa dependency, data di SQLite.
+ * Server Typing of the Dead: papan skor, statistik permainan, dan dashboard.
+ * Node ≥ 24, tanpa dependency, data di SQLite.
  *   node server/server.ts
- * Hanya mendengarkan di localhost; publikasikan lewat nginx + HTTPS.
+ * Publikasikan lewat nginx + HTTPS (contoh di deploy/).
  */
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { RANGES, dashboard } from './dashboard.ts';
+import { Store, parseScore } from './store.ts';
 
 export interface Options {
   db: string;
   /** Origin situs game yang boleh memanggil API ini. '*' = semua. */
   origins: string[];
-  /** Maksimum kiriman skor per IP per menit. */
+  /** Awalan path publik, mis. '/totd'. Kosong = di akar domain. */
+  base?: string;
+  /** Tautan "Mainkan" di dashboard. */
+  gameUrl?: string;
+  /** Maksimum kiriman per IP per menit. Satu kelas sering berbagi satu IP, jadi jangan terlalu kecil. */
   perMinute?: number;
 }
 
-interface Score {
-  id: string;
-  name: string;
-  score: number;
-  stage: number;
-  difficulty: number;
-  wpm: number;
-  accuracy: number;
-  index: number;
-  at: number;
-}
+const MAX_SCORE = 2048;
+const MAX_EVENTS = 32_768;
+const ASSETS: Record<string, string> = { 'lilita-one.woff2': 'font/woff2', 'nunito.woff2': 'font/woff2', 'icon.png': 'image/png' };
 
-const MAX_BODY = 2048;
-
-/** Validasi bentuk dan batas wajar. Mengembalikan null kalau ditolak. */
-export function parseScore(v: unknown, now = Date.now()): Score | null {
-  if (typeof v !== 'object' || v === null) return null;
-  const o = v as Record<string, unknown>;
-  const num = (k: string, min: number, max: number, int = true): number | null => {
-    const n = o[k];
-    return typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max && (!int || Number.isInteger(n)) ? n : null;
-  };
-  const name = typeof o.name === 'string' ? o.name.trim().toUpperCase() : '';
-  const id = typeof o.id === 'string' ? o.id : '';
-  if (!/^[A-Z0-9 ._-]{1,12}$/.test(name) || !/^[\w-]{8,64}$/.test(id)) return null;
-  const score = num('score', 0, 2_000_000), stage = num('stage', 1, 6), difficulty = num('difficulty', 0, 2);
-  const wpm = num('wpm', 0, 300, false), accuracy = num('accuracy', 0, 1, false), index = num('index', 0, 100);
-  const at = num('at', 1_600_000_000_000, now + 86_400_000);
-  if (score === null || stage === null || difficulty === null || wpm === null || accuracy === null || index === null || at === null) return null;
-  return { id, name, score, stage, difficulty, wpm, accuracy, index, at };
-}
-
-const readBody = (req: IncomingMessage) =>
+const readBody = (req: IncomingMessage, max: number) =>
   new Promise<string | null>((resolve, reject) => {
     let size = 0;
     const parts: Buffer[] = [];
     req.on('data', (d: Buffer) => {
       size += d.length;
-      if (size <= MAX_BODY) parts.push(d);
+      if (size <= max) parts.push(d);
     });
-    req.on('end', () => resolve(size > MAX_BODY ? null : Buffer.concat(parts).toString('utf8')));
+    req.on('end', () => resolve(size > max ? null : Buffer.concat(parts).toString('utf8')));
     req.on('error', reject);
   });
 
-export function createScoreServer(o: Options): Server {
-  if (o.db !== ':memory:') mkdirSync(dirname(o.db), { recursive: true });
-  const db = new DatabaseSync(o.db);
-  db.exec(`PRAGMA journal_mode = WAL;
-    CREATE TABLE IF NOT EXISTS scores (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL, stage INTEGER NOT NULL, difficulty INTEGER NOT NULL,
-      wpm REAL NOT NULL, accuracy REAL NOT NULL, idx INTEGER NOT NULL, at INTEGER NOT NULL);
-    CREATE INDEX IF NOT EXISTS scores_rank ON scores (score DESC, at ASC);`);
-  // INSERT OR IGNORE: kiriman ulang dari browser yang sempat offline tidak dobel.
-  const insert = db.prepare('INSERT OR IGNORE INTO scores VALUES (?,?,?,?,?,?,?,?,?)');
-  const top = db.prepare('SELECT id, name, score, stage, difficulty, wpm, accuracy, idx AS "index", at FROM scores ORDER BY score DESC, at ASC LIMIT ?');
+export function createGameServer(o: Options): Server {
+  const store = new Store(o.db);
+  const base = (o.base ?? '').replace(/\/+$/, '');
+  const assets = new Map(Object.entries(ASSETS).map(([name, type]) => [`/assets/${name}`, { type, data: readFileSync(new URL(`./assets/${name}`, import.meta.url)) }]));
 
   const hits = new Map<string, { n: number; until: number }>();
   const limited = (ip: string) => {
@@ -81,7 +51,7 @@ export function createScoreServer(o: Options): Server {
       hits.set(ip, { n: 1, until: now + 60_000 });
       return false;
     }
-    return ++h.n > (o.perMinute ?? 20);
+    return ++h.n > (o.perMinute ?? 120);
   };
 
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -91,50 +61,83 @@ export function createScoreServer(o: Options): Server {
     };
     const origin = req.headers.origin;
     res.setHeader('Vary', 'Origin');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (origin && (o.origins.includes('*') || o.origins.includes(origin))) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       res.setHeader('Access-Control-Max-Age', '86400');
     }
+    /** Isi JSON kiriman, atau undefined kalau sudah dijawab dengan galat. */
+    const readJson = async (max: number): Promise<{ json: unknown } | undefined> => {
+      // Header ini diisi nginx; tanpa nginx dipakai alamat soketnya.
+      if (limited(String(req.headers['x-real-ip'] ?? req.socket.remoteAddress))) return void send(429, { error: 'terlalu sering' });
+      const raw = await readBody(req, max);
+      if (raw === null) return void send(413, { error: 'terlalu besar' });
+      try {
+        return { json: JSON.parse(raw) };
+      } catch {
+        return void send(400, { error: 'JSON tidak valid' });
+      }
+    };
+
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
+      // Awalan boleh diteruskan utuh oleh nginx, boleh juga sudah dipotong.
+      const path = base && (url.pathname === base || url.pathname.startsWith(`${base}/`)) ? url.pathname.slice(base.length) : url.pathname;
+      const get = req.method === 'GET' || req.method === 'HEAD', post = req.method === 'POST';
+      const range = Number(url.searchParams.get('days') ?? RANGES[1].days);
+      const days = RANGES.some((r) => r.days === range) ? range : RANGES[1].days;
+
       if (req.method === 'OPTIONS') return send(204);
-      if (url.pathname === '/api/health') return send(200, { ok: true });
-      if (url.pathname !== '/api/scores') return send(404, { error: 'tidak ditemukan' });
-      if (req.method === 'GET') {
+      if (get && (path === '' || path === '/')) {
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        });
+        return void res.end(dashboard(store.stats(days), { base, gameUrl: o.gameUrl }));
+      }
+      const asset = get ? assets.get(path) : undefined;
+      if (asset) {
+        res.writeHead(200, { 'Content-Type': asset.type, 'Cache-Control': 'public, max-age=604800' });
+        return void res.end(asset.data);
+      }
+      if (get && path === '/api/health') return send(200, { ok: true });
+      if (get && path === '/api/stats') return send(200, store.stats(days));
+      if (get && path === '/api/scores') {
         const limit = Math.min(100, Math.max(1, Math.trunc(Number(url.searchParams.get('limit'))) || 10));
-        return send(200, { scores: top.all(limit) });
+        return send(200, { scores: store.topScores(limit) });
       }
-      if (req.method !== 'POST') return send(405, { error: 'metode tidak didukung' });
-      // Server hanya mendengarkan di localhost, jadi header ini selalu dari nginx.
-      const ip = String(req.headers['x-real-ip'] ?? req.socket.remoteAddress);
-      if (limited(ip)) return send(429, { error: 'terlalu sering' });
-      const raw = await readBody(req);
-      if (raw === null) return send(413, { error: 'terlalu besar' });
-      let json: unknown;
-      try {
-        json = JSON.parse(raw);
-      } catch {
-        return send(400, { error: 'JSON tidak valid' });
+      if (post && path === '/api/scores') {
+        const body = await readJson(MAX_SCORE);
+        if (!body) return;
+        const s = parseScore(body.json);
+        if (!s) return send(422, { error: 'data skor tidak valid' });
+        store.addScore(s);
+        return send(201, { ok: true });
       }
-      const s = parseScore(json);
-      if (!s) return send(422, { error: 'data skor tidak valid' });
-      insert.run(s.id, s.name, s.score, s.stage, s.difficulty, s.wpm, s.accuracy, s.index, s.at);
-      return send(201, { ok: true });
+      if (post && path === '/api/events') {
+        const body = await readJson(MAX_EVENTS);
+        if (!body) return;
+        const saved = store.addEvents(body.json);
+        return saved === null ? send(422, { error: 'data event tidak valid' }) : send(202, { saved });
+      }
+      return send(404, { error: 'tidak ditemukan' });
     } catch (e) {
       console.error(e);
       if (!res.headersSent) send(500, { error: 'kesalahan server' });
     }
   });
-  server.on('close', () => db.close());
+  server.on('close', () => store.close());
   return server;
 }
 
 if (import.meta.main) {
-  const port = Number(process.env.PORT ?? 8787), host = process.env.HOST ?? '127.0.0.1';
-  const origins = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://localhost:4173').split(',').map((s) => s.trim());
-  createScoreServer({ db: process.env.DB_PATH ?? 'server/data/scores.db', origins }).listen(port, host, () => {
-    console.log(`Server skor: http://${host}:${port}/api/scores (origin: ${origins.join(', ')})`);
+  const env = process.env;
+  const port = Number(env.PORT ?? 8787), host = env.HOST ?? '127.0.0.1', base = env.BASE_PATH ?? '/totd';
+  const origins = (env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://localhost:4173').split(',').map((s) => s.trim());
+  createGameServer({ db: env.DB_PATH ?? 'server/data/scores.db', origins, base, gameUrl: env.GAME_URL }).listen(port, host, () => {
+    console.log(`Dashboard: http://${host}:${port}${base}\nAPI:       http://${host}:${port}${base}/api (origin: ${origins.join(', ')})`);
   });
 }

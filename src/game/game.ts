@@ -3,14 +3,16 @@ import { type Vec3, clamp, damp, dampAngle, lerp, mix3, rand, rgb, scale } from 
 import type { Camera, PointLight, Post, Renderer } from '../engine/renderer';
 import { CELL, Particles, letterCell } from '../engine/sprites';
 import { Hud, type MenuItem, el } from '../ui/hud';
+import { applyUpdate, canInstall, checkUpdate, install, isInstalledApp, updateReady } from '../pwa';
 import { DIFFICULTY, boardView, resultView, statsView } from '../ui/stats-view';
 import { type Arena, type Debris, Medkit, Missile, Prop, Puddle, type Target, TRAITS, Zombie } from './entities';
 import { LOOKS, type LookName, drawHuman, drawLaptopFP, drawZombie, restPose } from './models';
 import { type ScoreEntry, flushScores, loadBoard, submitScore } from './scores';
 import { type Encounter, type PropSpawn, STAGES, type Spawn } from './stages';
 import { TypingRecorder, weakLetters } from './stats';
-import { persist, profile, recordSession, save } from './storage';
+import { type Checkpoint, keepCheckpoint, newId, persist, profile, recordSession, save, takeCheckpoint } from './storage';
 import { BOSS_QUOTES, CHAPTERS, ENDING, type Line, NAMES, type Speaker } from './story';
+import { flushEvents, track } from './telemetry';
 import { TypingEngine } from './typing';
 import { GAS_WORDS, KIT_WORDS, OIL_WORDS, WordPicker } from './words';
 import { type World, buildWorld } from './world';
@@ -70,6 +72,11 @@ export class Game implements Arena {
   private combo = 0;
   private kills = 0;
   private credits = 0;
+  /** ID permainan ini di statistik server. */
+  private runId = '';
+  private revives = 0;
+  /** Waktu mulai stage yang sedang dimainkan; null kalau hasilnya sudah dilaporkan. */
+  private stageStart: number | null = null;
   private down = false;
   private fighting = false;
   private paused = false;
@@ -104,22 +111,36 @@ export class Game implements Arena {
     addEventListener('keydown', (e) => this.onKey(e));
     addEventListener('pointerdown', () => this.audio.unlock());
     addEventListener('blur', () => void this.pause());
-    document.addEventListener('visibilitychange', () => document.hidden && void this.pause());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return checkUpdate();
+      // Bisa jadi tabnya ditutup. Kalau ternyata diteruskan, hasil akhirnya menimpa laporan ini.
+      this.reportStage(this.down ? 'dead' : 'quit', false);
+      void this.pause();
+    });
   }
 
   // ================================================================ alur utama
 
   async main() {
-    void flushScores();
+    const flush = () => {
+      void flushScores();
+      void flushEvents();
+    };
+    addEventListener('online', flush);
+    flush();
     this.enterTitle();
     if (!save.player) await this.rename();
+    // Ada titik lanjut kalau halaman baru saja dimuat ulang oleh update di antara dua stage.
+    let back = takeCheckpoint();
     for (;;) {
-      const pick = await this.titleMenu();
+      const from = back?.stage ?? (await this.titleMenu());
       try {
-        await this.campaign(pick);
+        await this.campaign(from, back);
       } catch (e) {
         if (!(e instanceof Aborted)) throw e;
       }
+      back = null;
+      if (updateReady()) await this.updateNow();
       this.enterTitle();
     }
   }
@@ -170,6 +191,7 @@ export class Game implements Arena {
       const items: MenuItem<string>[] = [
         { word: 'MULAI', value: 'start', hint: `Stage 1 · ${DIFFICULTY[save.difficulty]}`, primary: true },
         ...(save.unlocked > 0 ? [{ word: 'PILIH STAGE', value: 'stage', hint: `Terbuka sampai stage ${save.unlocked + 1}` }] : []),
+        ...(canInstall() ? [{ word: 'PASANG', value: 'install', hint: 'Jadikan aplikasi' }] : []),
         { word: 'TINGKAT', value: 'level', hint: DIFFICULTY[save.difficulty] },
         { word: 'KEMAJUAN', value: 'stats', hint: 'Indeks Ketik' },
         { word: 'RANKING', value: 'board', hint: 'Papan skor' },
@@ -193,6 +215,9 @@ export class Game implements Arena {
           { word: 'SULIT', value: 2, hint: 'Kata panjang, zombie buru-buru', primary: save.difficulty === 2 },
         ]);
         persist();
+      } else if (pick === 'install') {
+        const manual = await install();
+        if (manual) await this.hud.choose('', [el('h2', '', 'Pasang sebagai aplikasi'), el('p', '', manual), el('p', 'help', 'Setelah terpasang, game terbuka dari ikonnya dan tetap bisa dimainkan tanpa internet.')], [{ word: 'BALIK', value: 0, primary: true }]);
       } else if (pick === 'stats') {
         const p = profile();
         await this.hud.choose('wide', statsView(save.player, p.sessions, p.letters), [{ word: 'BALIK', value: 0, primary: true }]);
@@ -211,12 +236,25 @@ export class Game implements Arena {
     await this.hud.choose('wide', boardView(b, mine), [{ word: 'BALIK', value: 0, primary: true }]);
   }
 
-  private async campaign(from: number) {
+  private async campaign(from: number, back: Checkpoint | null) {
     const lv = LEVEL[save.difficulty];
     this.score = this.combo = 0;
     this.hp = 100;
     this.credits = lv.credits;
+    this.runId = newId();
+    if (back) {
+      this.runId = back.run;
+      this.score = back.score;
+      this.hp = back.hp;
+      this.combo = back.combo;
+      this.credits = back.credits;
+      this.hud.toast('Game sudah diperbarui ke versi terbaru.');
+    } else track({ type: 'play', run: this.runId, stage: from + 1, difficulty: save.difficulty, pwa: isInstalledApp() });
     for (let i = from; i < STAGES.length; i++) {
+      // Yang baru saja dimuat ulang tidak dimuat ulang lagi, supaya tidak pernah berputar-putar.
+      const resumed = back !== null && i === from;
+      if (updateReady() && !resumed && keepCheckpoint({ stage: i, run: this.runId, score: this.score, hp: this.hp, combo: this.combo, credits: this.credits })) await this.updateNow();
+      checkUpdate();
       await this.playStage(i);
       if (i + 1 < STAGES.length) {
         save.unlocked = Math.max(save.unlocked, i + 1);
@@ -226,6 +264,11 @@ export class Game implements Arena {
     }
     await this.ending();
     await this.finishRun(6);
+  }
+
+  private updateNow() {
+    this.hud.title('Memperbarui game', 'Sebentar, lanjut otomatis');
+    return applyUpdate();
   }
 
   private async playStage(i: number) {
@@ -250,6 +293,8 @@ export class Game implements Arena {
     await this.fade(1);
 
     this.view = 'play';
+    this.stageStart = this.time;
+    this.revives = 0;
     this.rail = 0;
     this.placeArena(0, true);
     this.hud.show(true);
@@ -260,6 +305,8 @@ export class Game implements Arena {
     }
     await this.travel(def.boss.s);
     await this.bossFight();
+    this.reportStage('clear');
+    checkUpdate(); // terunduh selagi pemain membaca hasil
 
     await this.wait(1);
     this.hud.show(false);
@@ -267,6 +314,17 @@ export class Game implements Arena {
     this.scene = { t: 0, walk: 0, sari: i === 3, drink: 0 };
     await this.talkThrough(ch.outro);
     await this.results(i, scoreAt);
+  }
+
+  /** Catat hasil stage ke statistik server. */
+  private reportStage(outcome: 'clear' | 'dead' | 'quit', final = true) {
+    if (this.stageStart === null) return;
+    const m = this.rec.metrics();
+    track({
+      type: 'stage', run: this.runId, stage: this.stage + 1, difficulty: save.difficulty, outcome, seconds: Math.round(this.time - this.stageStart),
+      keys: m.keys, wpm: Math.min(300, m.wpm), accuracy: m.accuracy, kills: this.kills, revives: this.revives,
+    });
+    if (final) this.stageStart = null;
   }
 
   private async results(i: number, scoreAt: number) {
@@ -303,7 +361,7 @@ export class Game implements Arena {
   private async finishRun(stage: number) {
     const last = profile().sessions.at(-1);
     const e: ScoreEntry = {
-      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, name: save.player, score: Math.round(this.score), stage, difficulty: save.difficulty,
+      id: newId(), name: save.player, score: Math.round(this.score), stage, difficulty: save.difficulty,
       wpm: Math.min(300, Math.round((last?.wpm ?? 0) * 10) / 10), accuracy: last?.accuracy ?? 0, index: last?.index ?? 0, at: Date.now(),
     };
     await submitScore(e);
@@ -354,7 +412,10 @@ export class Game implements Arena {
     ]);
     this.paused = false;
     this.audio.suspend(false);
-    if (v === 'quit') this.run.abort(new Aborted());
+    if (v === 'quit') {
+      this.reportStage('quit');
+      this.run.abort(new Aborted());
+    }
   }
 
   // ================================================================ pertempuran
@@ -619,6 +680,7 @@ export class Game implements Arena {
       clearInterval(timer);
       if (go) {
         this.credits--;
+        this.revives++;
         this.hp = 100;
         this.down = false;
         this.shake(0.8);
@@ -627,6 +689,7 @@ export class Game implements Arena {
         for (const z of this.zombies) if (!z.boss) this.defeat(z, true);
         return;
       }
+      this.reportStage('dead');
       const i = this.stage;
       recordSession(this.rec, i, save.difficulty, Math.round(this.score));
       this.hud.show(false);

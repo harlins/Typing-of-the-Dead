@@ -4,6 +4,7 @@ import '@fontsource/nunito/latin-900.css';
 import './style.css';
 import { Renderer } from './engine/renderer';
 import { Game } from './game/game';
+import { initPwa } from './pwa';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#gl')!;
 const ui = document.querySelector<HTMLElement>('#ui')!;
@@ -62,4 +63,5 @@ async function boot() {
   await run;
 }
 
+initPwa();
 void boot();

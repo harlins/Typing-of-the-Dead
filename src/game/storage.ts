@@ -1,5 +1,6 @@
 import { type LetterStats, type Session, type TypingRecorder, MIN_KEYS, mergeLetters } from './stats';
 import type { ScoreEntry } from './scores';
+import type { GameEvent } from './telemetry';
 
 export interface Profile {
   sessions: Session[];
@@ -16,12 +17,20 @@ interface Save {
   scores: ScoreEntry[];
   /** Skor yang belum terkirim ke server. */
   pending: ScoreEntry[];
+  /** ID acak perangkat ini untuk statistik; dibuat saat event pertama. */
+  client: string;
+  /** Event statistik yang belum terkirim. */
+  events: GameEvent[];
+  /** Sudah dipasang sebagai aplikasi dari browser ini. */
+  installed: boolean;
 }
 
 const KEY = 'typing-of-the-dead/v1';
 const MAX_SESSIONS = 300;
 
-const blank = (): Save => ({ player: '', difficulty: 1, muted: false, unlocked: 0, profiles: {}, scores: [], pending: [] });
+const blank = (): Save => ({ player: '', difficulty: 1, muted: false, unlocked: 0, profiles: {}, scores: [], pending: [], client: '', events: [], installed: false });
+
+export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 function load(): Save {
   try {
@@ -38,6 +47,38 @@ export function persist() {
     localStorage.setItem(KEY, JSON.stringify(save));
   } catch {
     // Mode privat / kuota penuh: permainan tetap jalan, hanya tidak tersimpan.
+  }
+}
+
+/** Keadaan permainan di awal sebuah stage, supaya bisa diteruskan setelah update memuat ulang halaman. */
+export interface Checkpoint {
+  stage: number;
+  run: string;
+  score: number;
+  hp: number;
+  combo: number;
+  credits: number;
+}
+const CHECKPOINT = 'typing-of-the-dead/lanjut';
+
+/** true kalau berhasil disimpan. Memakai sessionStorage: hanya berlaku untuk tab ini. */
+export function keepCheckpoint(c: Checkpoint): boolean {
+  try {
+    sessionStorage.setItem(CHECKPOINT, JSON.stringify(c));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Ambil sekaligus hapus, jadi memuat ulang sendiri tidak mengulang stage dari titik ini. */
+export function takeCheckpoint(): Checkpoint | null {
+  try {
+    const raw = sessionStorage.getItem(CHECKPOINT);
+    sessionStorage.removeItem(CHECKPOINT);
+    return raw ? (JSON.parse(raw) as Checkpoint) : null;
+  } catch {
+    return null;
   }
 }
 

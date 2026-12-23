@@ -1,0 +1,20 @@
+# /etc/systemd/system/totd.service — ganti User, WorkingDirectory, dan alamat situs game.
+[Unit]
+Description=Server Typing of the Dead (skor, statistik, dashboard)
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/opt/typing-of-the-dead
+Environment=HOST=127.0.0.1
+Environment=PORT=8787
+Environment=BASE_PATH=/totd
+Environment=DB_PATH=/var/lib/totd/scores.db
+Environment=ALLOWED_ORIGINS=https://NAMA.github.io
+Environment=GAME_URL=https://NAMA.github.io/NAMA-REPO/
+StateDirectory=totd
+ExecStart=/usr/bin/node server/server.ts
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

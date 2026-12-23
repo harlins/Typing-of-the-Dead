@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "server": "node server/server.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc && tsc -p tsconfig.sw.json"
   },
   "devDependencies": {
     "@fontsource/lilita-one": "^5.3.1",
