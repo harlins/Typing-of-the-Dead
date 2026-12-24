@@ -17,6 +17,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Tingkat kesulitan lebih terasa: kata lebih panjang di Normal dan Sulit, zombie lebih cepat di Sulit dan lebih lambat di Mudah.
 - Rentang 24 jam terakhir di dashboard, dengan grafik per jam.
 - Leaderboard di layar menu, dan papan skor terpisah untuk Mudah, Normal, dan Sulit.
+- `Dockerfile` dan `compose.yaml` untuk menjalankan server skor sebagai container.
 
 ### Changed
 - `GET /totd/api/stats`: `leaderboard` diganti `leaderboards`, satu daftar per tingkat kesulitan.
