@@ -632,22 +632,27 @@ export class Prop extends Target {
   readonly style: 'gas' | 'oil';
   private t = 0;
   private wobble = 0;
-  constructor(readonly def: PropSpawn, word: string) {
+  /** Posisi dan arah tetap di dunia: prop yang tersisa tertinggal saat pemain berjalan ke arena berikutnya. */
+  private readonly at: Vec3;
+  private readonly yaw: number;
+  constructor(readonly def: PropSpawn, word: string, a: Arena) {
     super();
     this.style = def.type;
     this.lx = def.x;
     this.d = def.z;
+    this.at = a.toWorld(def.x, 0, def.z);
+    this.yaw = a.yaw;
     this.setWord(word);
   }
-  labelAt(a: Arena): Vec3 {
-    return a.toWorld(this.lx, 1.25, this.d);
+  labelAt(): Vec3 {
+    return [this.at[0], 1.25, this.at[2]];
   }
-  aimAt(a: Arena): Vec3 {
-    return a.toWorld(this.lx, 0.6, this.d);
+  aimAt(): Vec3 {
+    return [this.at[0], 0.6, this.at[2]];
   }
   hit(a: Arena) {
     this.wobble = 1;
-    const [x, y, z] = this.aimAt(a);
+    const [x, y, z] = this.aimAt();
     a.fx.emit(x, y, z, { n: 6, cell: CELL.flare, color: rgb(0xffd27a), size: [0.15, 0.35], speed: [2, 4], gravity: 8, life: [0.15, 0.35], add: 1 });
   }
   finish(a: Arena) {
@@ -663,9 +668,8 @@ export class Prop extends Target {
       a.explode(this.lx, this.d);
     }
   }
-  draw(p: Pen, a: Arena) {
-    const [x, , z] = a.toWorld(this.lx, 0, this.d);
-    p.reset().move(x, 0, z).ry(a.yaw + Math.PI).rz(Math.sin(this.t * 40) * 0.08 * this.wobble);
+  draw(p: Pen) {
+    p.reset().move(...this.at).ry(this.yaw + Math.PI).rz(Math.sin(this.t * 40) * 0.08 * this.wobble);
     if (this.style === 'gas') {
       // Tabung elpiji 3 kg yang gembul
       const heat = this.done ? 3 : 0.12 + Math.max(0, Math.sin(this.t * 4)) * 0.15;

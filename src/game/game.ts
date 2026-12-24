@@ -482,7 +482,7 @@ export class Game implements Arena {
   private placeProps(list: PropSpawn[]) {
     this.scenery = [];
     for (const p of list) {
-      const prop = new Prop(p, this.words.from(p.type === 'gas' ? GAS_WORDS : OIL_WORDS, this.activeKeys()));
+      const prop = new Prop(p, this.words.from(p.type === 'gas' ? GAS_WORDS : OIL_WORDS, this.activeKeys()), this);
       this.add(prop);
       this.scenery.push(prop);
     }
@@ -799,7 +799,8 @@ export class Game implements Arena {
     // Saat jatuh, dunia melambat supaya momennya terasa.
     const gdt = this.down ? dt * 0.12 : dt;
     this.attackRest -= gdt;
-    for (const t of this.targets) t.update(gdt, this);
+    // Prop tetap berjalan setelah arena dibersihkan, supaya ledakan atau barrel yang sedang jatuh tuntas.
+    for (const t of new Set<Target>([...this.targets, ...this.scenery])) t.update(gdt, this);
     for (const t of this.targets) if (t.gone) this.typing.remove(t);
     this.targets = this.targets.filter((t) => !t.gone);
     this.zombies = this.zombies.filter((z) => !z.gone);
@@ -887,7 +888,7 @@ export class Game implements Arena {
     if (this.view === 'play') {
       for (const p of this.puddles) p.draw(r.penFx);
       for (const q of this.targets) if (!(q instanceof Prop)) q.draw(pen, this);
-      for (const p of this.scenery) p.draw(pen, this);
+      for (const p of this.scenery) p.draw(pen);
       for (const d of this.debris) d.draw(pen);
       this.drawLaptop(cam);
     } else this.drawScene();

@@ -123,7 +123,7 @@ export const STAGES: StageDef[] = [
       { s: 10, props: [oil(2.8, 8)], spawns: [z('buruh', 'walk', -2, 14, 0), z('buruh', 'walk', 2, 15, 0.8), z('pelari', 'side', 3, 13, 4), z('buruh', 'drop', 0, 10, 7)] },
       { s: 30, props: [gas(-2.8, 9)], spawns: [z('buruh', 'side', -3, 12, 0), z('ojol', 'side', 3, 13, 1), z('dokter', 'walk', 0, 16, 3), z('emak', 'walk', 2, 17, 5), z('pelari', 'walk', -2, 20, 8), z('buruh', 'drop', 0, 9, 10)] },
       { s: 64, kit: true, props: [gas(2.8, 9), oil(-2.6, 7)], spawns: [z('bakso', 'walk', -1.5, 15, 0), z('bakso', 'walk', 1.5, 16, 1), z('pocong', 'drop', 0, 11, 4), z('buruh', 'side', -3, 13, 6), z('buruh', 'side', 3, 13, 7), z('badut', 'drop', 0, 9, 11), z('pelari', 'walk', 2, 20, 12)] },
-      { s: 88, kit: true, props: [gas(-2.8, 9), gas(2.8, 8), oil(0, 6)], spawns: [z('buruh', 'drop', -2, 12, 0), z('buruh', 'drop', 2, 12, 0.4), z('kantor', 'drop', 0, 10, 2), z('emak', 'walk', -2.5, 17, 4), z('pocong', 'walk', 1, 18, 6), z('dokter', 'side', 3, 13, 9), z('bakso', 'walk', 0, 18, 11), z('pelari', 'side', -3, 14, 13)] },
+      { s: 88, kit: true, props: [gas(-2.8, 9), gas(2.8, 8), oil(-1.2, 6)], spawns: [z('buruh', 'drop', -2, 12, 0), z('buruh', 'drop', 2, 12, 0.4), z('kantor', 'drop', 0, 10, 2), z('emak', 'walk', -2.5, 17, 4), z('pocong', 'walk', 1, 18, 6), z('dokter', 'side', 3, 13, 9), z('bakso', 'walk', 0, 18, 11), z('pelari', 'side', -3, 14, 13)] },
     ],
     boss: { kind: 'bosBesar', s: 122, phrases: ['LEMBUR LAGI', 'TARGET BULANAN', 'RAPAT HARI MINGGU', 'REVISI SEKALI LAGI', 'GAJI DITUNDA DULU', 'KITA INI KELUARGA', 'SAYA MENGUNDURKAN DIRI'], minions: ['buruh', 'kantor', 'pelari'], props: [gas(-2.8, 8), gas(2.8, 8)], throwEvery: 5 },
   },
