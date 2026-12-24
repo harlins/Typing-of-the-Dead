@@ -20,3 +20,4 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - `GET /totd/api/stats`: `leaderboard` diganti `leaderboards`, satu daftar per tingkat kesulitan.
+- Benda lemparan bisa ditangkis di tengah mengetik kata, tanpa kehilangan progres kata itu. Hurufnya langka dan tampil sebagai tombol keyboard.

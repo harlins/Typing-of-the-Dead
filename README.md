@@ -36,7 +36,8 @@ Di HP dan tablet muncul keyboard di layar, lengkap dengan Enter; dialog punya to
   dan zombie yang gugur harus diketik lagi dari awal.
 - Huruf salah tidak menembak dan tidak menghapus progres.
 - Setiap tembakan membuat zombie terhuyung.
-- Sandal, pai, suntikan, dan kaleng yang dilempar cukup ditangkis dengan satu huruf.
+- Sandal, pai, suntikan, dan kaleng yang dilempar cukup ditangkis dengan satu huruf langka (Q, X, Z, V, F, Y, W), kapan saja. Kata yang sedang
+  diketik bisa langsung dilanjutkan; Backspace tetap bisa dipakai untuk pindah target.
 - **P3K** (label hijau) menambah 35 nyawa. **Tabung gas** (oranye) meledakkan zombie di sekitarnya.
   **Barrel oli** (biru) tumpah dan melambatkan zombie.
 - **Bos** besar dan lambat. Satu kata sama dengan satu nyawa bos; ledakan juga mengurangi satu nyawa.

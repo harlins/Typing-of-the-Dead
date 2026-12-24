@@ -169,7 +169,7 @@ export class Hud {
         tag.progress = prog;
       }
       tag.root.classList.toggle('locked', typing.locked === t);
-      tag.root.classList.toggle('dim', typing.candidates.length > 0 && prog === 0);
+      tag.root.classList.toggle('dim', typing.candidates.length > 0 && prog === 0 && t.style !== 'missile');
       tag.root.classList.toggle('danger', threat > 0.72);
       const visible = p.w > 0.2;
       tag.root.hidden = !visible;
@@ -187,7 +187,7 @@ export class Hud {
       if (y < h + 8) y = Math.max(...placed.filter((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 4).map((q) => q.y)) + h + 5;
       placed.push({ x, y, w, h });
       tag.root.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) scale(${s})`;
-      tag.root.style.zIndex = String(100 - i);
+      tag.root.style.zIndex = String((t.style === 'missile' ? 200 : 100) - i);
     });
   }
 

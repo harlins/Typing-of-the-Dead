@@ -5,6 +5,8 @@
  * - Huruf berikutnya hanya menembak kandidat yang masih cocok; sisanya gugur
  *   dan harus diketik ulang dari awal.
  * - Huruf salah tidak menembak dan tidak menghapus progres.
+ * - Target satu huruf (benda lemparan) bisa ditangkis kapan saja, juga di tengah kata;
+ *   progres kata yang sedang diketik tidak hilang.
  * - Backspace melepas kuncian sehingga bisa pindah target.
  */
 
@@ -23,6 +25,8 @@ export type KeyResult<T> =
       dropped: T[];
       /** Target yang katanya selesai oleh huruf ini. */
       completed: T | null;
+      /** Target satu huruf yang tertangkis; juga ada di `hits`. */
+      blocked: T[];
     };
 
 export class TypingEngine<T extends Typeable> {
@@ -40,9 +44,10 @@ export class TypingEngine<T extends Typeable> {
 
   press(letter: string, active: readonly T[]): KeyResult<T> {
     const at = this.buffer.length;
-    const pool = at > 0 ? this.candidates : active;
+    const blocked = active.filter((t) => t.keys === letter);
+    const pool = at > 0 ? this.candidates : active.filter((t) => t.keys.length > 1);
     const hits = pool.filter((t) => t.keys[at] === letter);
-    if (hits.length === 0) return { type: 'miss' };
+    if (hits.length === 0) return blocked.length > 0 ? { type: 'hit', hits: blocked, dropped: [], completed: null, blocked } : { type: 'miss' };
 
     const dropped = this.candidates.filter((t) => !hits.includes(t));
     this.buffer += letter;
@@ -53,7 +58,7 @@ export class TypingEngine<T extends Typeable> {
       dropped.push(...hits.filter((t) => t !== completed));
       this.clear();
     }
-    return { type: 'hit', hits, dropped, completed };
+    return { type: 'hit', hits: [...hits, ...blocked], dropped, completed, blocked };
   }
 
   /** Backspace. Mengembalikan target yang tadinya terkunci. */

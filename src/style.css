@@ -27,7 +27,8 @@ button { cursor: pointer; }
 .fatal { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; background: var(--ink); font-size: 20px; }
 
 /* ---------- kata di atas zombie ---------- */
-.tags, .pops { position: absolute; inset: 0; pointer-events: none; }
+/* isolation: urutan z-index antar label tidak boleh menembus ke atas menu, dialog, dan papan ketik. */
+.tags, .pops { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
 .tag { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 100%; }
 .tag .word {
   display: flex; padding: 4px 12px 5px; border-radius: 10px; white-space: nowrap;
@@ -41,7 +42,10 @@ button { cursor: pointer; }
 .tag.danger .hit { color: #a8506a; }
 .tag.locked .word { border-color: var(--slime); box-shadow: 0 4px 0 rgb(0 0 0 / .45), 0 0 0 4px rgb(182 242 74 / .28); }
 .tag.boss .word { font-size: 34px; border-width: 3px; border-color: var(--fire); }
-.tag.missile .word { min-width: 44px; justify-content: center; border-radius: 50%; padding: 7px 12px 8px; background: var(--fire); border-color: var(--cream); color: var(--ink); }
+/* Tombol keyboard, bukan lingkaran: jelas bahwa hurufnya untuk diketik. */
+.tag.missile { display: grid; justify-items: center; padding-bottom: 9px; }
+.tag.missile::before { content: 'KETIK'; margin-bottom: 3px; font: 400 17px/1 var(--show); letter-spacing: 1px; color: #ffe27a; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.tag.missile .word { display: grid; place-items: center; width: 64px; height: 60px; padding: 0; border: 4px solid var(--ink); border-radius: 13px; background: var(--cream); color: var(--ink); font-size: 44px; letter-spacing: 0; box-shadow: 0 7px 0 var(--fire), 0 7px 0 4px var(--ink); }
 .tag.kit .word { background: #0d5c3c; border-color: var(--heal); }
 .tag.kit .hit { color: #5b9c80; }
 .tag.gas .word { background: #7a2c08; border-color: #ffb45a; }
@@ -223,6 +227,7 @@ summary { cursor: pointer; padding: 6px 0; }
   .life { width: 48vw; }
   .tag .word { font-size: 22px; }
   .tag.boss .word { font-size: 25px; }
+  .tag.missile .word { font-size: 40px; }
   .stage { font-size: 15px; }
   .rank strong { font-size: 38px; }
 }
