@@ -12,6 +12,8 @@ export interface ScoreEntry {
   accuracy: number;
   index: number;
   at: number;
+  /** Versi rumus skor; 2 = bonus kecepatan baru, angka ketikan rata-rata semua stage. */
+  v?: number;
 }
 
 export interface Board {

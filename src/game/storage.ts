@@ -52,6 +52,8 @@ export function persist() {
   }
 }
 
+export type Typed = Pick<Session, 'wpm' | 'accuracy' | 'index'>;
+
 /** Keadaan permainan di awal sebuah stage, supaya bisa diteruskan setelah update memuat ulang halaman. */
 export interface Checkpoint {
   stage: number;
@@ -60,6 +62,8 @@ export interface Checkpoint {
   hp: number;
   combo: number;
   credits: number;
+  /** Angka ketikan tiap stage yang sudah dimainkan. */
+  typed?: Typed[];
 }
 const CHECKPOINT = 'typing-of-the-dead/lanjut';
 

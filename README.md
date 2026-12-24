@@ -44,6 +44,8 @@ Di HP dan tablet muncul keyboard di layar, lengkap dengan Enter; dialog punya to
 - Kata zombie, benda, dan frasa bos diacak setiap permainan. Kata yang baru muncul disisihkan dulu, juga setelah halaman
   dimuat ulang.
 - Di layar sentuh, papan ketik game muncul sendiri. Ponsel dimainkan tegak; tablet bisa tegak atau mendatar.
+- Skor: tiap huruf dan zombie memberi poin, dikalikan combo (sampai ×5). Di akhir stage ada bonus akurasi × 1000 dan
+  WPM × akurasi × 50. WPM di papan skor adalah rata-rata semua stage di permainan itu.
 - Leaderboard dipisah per tingkat kesulitan. Layar menu menampilkan lima besar untuk tingkat yang sedang dipilih.
 - Tingkat kesulitan mengubah panjang kata dan frasa bos, kecepatan zombie, jumlah zombie sekaligus, kerusakan, dan kredit:
 
