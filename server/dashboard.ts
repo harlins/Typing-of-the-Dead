@@ -1,5 +1,5 @@
 /** Halaman statistik: HTML jadi dari server, tanpa JavaScript di browser. */
-import type { PlatformStat, StageStat, Stats } from './store.ts';
+import type { PlatformStat, Score, StageStat, Stats } from './store.ts';
 
 export const RANGES = [
   { days: 1, name: '24 jam' },
@@ -54,7 +54,7 @@ function hardest(stages: StageStat[]): string {
   const known = stages.filter((s) => s.plays >= ENOUGH);
   if (known.length === 0) return 'Belum cukup data untuk membandingkan level.';
   const worst = known.reduce((a, b) => (b.dead / b.plays > a.dead / a.plays ? b : a));
-  if (worst.dead === 0) return 'Belum ada yang gugur di level mana pun.';
+  if (worst.dead === 0) return stages.some((s) => s.dead > 0) ? 'Belum cukup data untuk menentukan level terberat.' : 'Belum ada yang gugur di level mana pun.';
   return `Paling berat: stage ${worst.stage}, ${STAGES[worst.stage - 1].toLowerCase()}. ${pct(worst.dead, worst.plays)} percobaan di sana berakhir gugur.`;
 }
 
@@ -82,9 +82,9 @@ function platformTable(platforms: PlatformStat[]): string {
   return `<table class="stack"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-function board(s: Stats): string {
-  if (s.leaderboard.length === 0) return '<p class="empty">Belum ada skor di rentang ini.</p>';
-  const rows = s.leaderboard.map((e, i) => `<li><b>${i + 1}</b><span><strong>${esc(e.name)}</strong><small>${e.stage > 5 ? 'Tamat' : `Sampai stage ${e.stage}`} · ${DIFFICULTY[e.difficulty]} · ${n(e.wpm)} WPM</small></span><em>${n(e.score)}</em></li>`).join('');
+function board(scores: Score[]): string {
+  if (scores.length === 0) return '<p class="empty">Belum ada skor di rentang ini.</p>';
+  const rows = scores.map((e, i) => `<li><b>${i + 1}</b><span><strong>${esc(e.name)}</strong><small>${e.stage > 5 ? 'Tamat' : `Sampai stage ${e.stage}`} · ${n(e.wpm)} WPM</small></span><em>${n(e.score)}</em></li>`).join('');
   return `<ol class="board">${rows}</ol>`;
 }
 
@@ -113,9 +113,9 @@ ${CSS}</style></head><body>
 <div><dt>Lama bermain</dt><dd>${hours(t.seconds)}</dd></div>
 </dl><div>${timeline(s.timeline)}</div></section>
 <section><h2>Analisis per level</h2><p class="soft">${hardest(s.stages)}</p>${stageTable(s.stages)}</section>
-<div class="two"><section><h2>Leaderboard</h2>${board(s)}</section>
+<section><h2>Leaderboard</h2><div class="three">${s.leaderboards.map((b, i) => `<section><h3>${DIFFICULTY[i]}</h3>${board(b)}</section>`).join('')}</div></section>
 <section><h2>Perangkat</h2>${platformTable(s.platforms)}
-<p class="soft note">Satu perangkat berarti satu browser atau aplikasi. Di iOS, aplikasi yang dipasang terhitung terpisah dari Safari, dan pemasangannya baru tercatat saat pertama dibuka.</p></section></div>
+<p class="soft note">Satu perangkat berarti satu browser atau aplikasi. Di iOS, aplikasi yang dipasang terhitung terpisah dari Safari, dan pemasangannya baru tercatat saat pertama dibuka.</p></section>
 </main></body></html>`;
 }
 
@@ -123,10 +123,10 @@ const CSS = `
 :root{color-scheme:dark;--ink:#1c1230;--bg:#241640;--panel:#2d1c4f;--edge:#4a3278;--cream:#fff3d6;--soft:#cdbfe6;--slime:#b6f24a;--bar:#ff9a3d}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--cream);font:700 16px/1.5 Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-h1,h2,p,dl,dd,ol{margin:0;padding:0}
-h1,h2,dd,.play,.board em,.board b{font-family:Lilita,'Arial Black',sans-serif;font-weight:400}
+h1,h2,h3,p,dl,dd,ol{margin:0;padding:0}
+h1,h2,h3,dd,.play,.board em,.board b{font-family:Lilita,'Arial Black',sans-serif;font-weight:400}
 h1{font-size:clamp(34px,6vw,56px);line-height:1;text-wrap:balance}
-h2{font-size:26px;line-height:1.1}
+h2{font-size:26px;line-height:1.1}h3{font-size:20px;line-height:1.2;color:var(--slime)}
 a{color:inherit}:focus-visible{outline:3px solid var(--slime);outline-offset:3px}
 .wrap{width:min(1120px,100% - 32px);margin-inline:auto}
 .soft,header p,small{color:var(--soft)}
@@ -157,17 +157,16 @@ th,td{padding:11px 10px;text-align:right;border-bottom:1px solid var(--edge)}
 th:first-child,td:first-child{text-align:left;padding-left:0}th:last-child,td:last-child{padding-right:0}
 .meter{display:flex;align-items:center;justify-content:flex-end;gap:10px}
 .meter i{flex:0 1 130px;height:10px;border-radius:5px;background:#3d2a63;overflow:hidden}.meter b{display:block;height:100%;background:var(--bar);border-radius:0 4px 4px 0}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:40px 44px}
-.two .meter i{flex-basis:70px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 36px}
 .board{list-style:none}.board li{display:flex;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid var(--edge)}
 .board b{flex:0 0 34px;height:34px;display:grid;place-items:center;border-radius:9px;background:var(--panel);font-size:18px}
 .board li:first-child b{background:var(--slime);color:var(--ink)}
 .board span{flex:1}.board strong,.board small{display:block;line-height:1.3}.board small{font-size:14px}.board em{font-style:normal;font-size:23px}
 .empty{padding:18px;border-radius:13px;background:var(--panel);color:var(--soft)}.note{font-size:14px;max-width:62ch}
-@media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.top,.three{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){
 .stack thead{display:none}.stack tbody{display:grid;gap:10px}.stack tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;padding:12px 14px;border-radius:13px;background:var(--panel)}
 .stack td{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border:0}.stack td::before{content:attr(data-l);color:var(--soft);font-size:14px}
 .stack td:first-child,.stack td:nth-child(2),.stack td:nth-child(3),.stack td:nth-child(8){grid-column:1/-1}.stack td:first-child{font-size:18px}.stack td:first-child::before{content:none}
-.meter{flex:1}.meter i,.two .meter i{flex:1 1 60px}}
+.meter{flex:1}.meter i{flex:1 1 60px}}
 `;

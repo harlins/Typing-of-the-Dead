@@ -42,6 +42,7 @@ Di HP dan tablet muncul keyboard di layar, lengkap dengan Enter; dialog punya to
 - **Bos** besar dan lambat. Satu kata sama dengan satu nyawa bos; ledakan juga mengurangi satu nyawa.
 - Kata zombie, benda, dan frasa bos diacak setiap permainan. Kata yang baru muncul disisihkan dulu, juga setelah halaman
   dimuat ulang.
+- Leaderboard dipisah per tingkat kesulitan. Layar menu menampilkan lima besar untuk tingkat yang sedang dipilih.
 - Tingkat kesulitan mengubah panjang kata dan frasa bos, kecepatan zombie, jumlah zombie sekaligus, kerusakan, dan kredit:
 
   | | Mudah | Normal | Sulit |
@@ -88,7 +89,7 @@ VITE_SCORE_API= npm run build                           # build tanpa server
 | Path | Isi |
 |---|---|
 | `GET /totd` | Dashboard: jumlah permainan, leaderboard, analisis per level, perangkat, pemasangan PWA |
-| `GET /totd/api/scores?limit=10`, `POST /totd/api/scores` | Papan skor |
+| `GET /totd/api/scores?limit=10&difficulty=1` (0 Mudah, 1 Normal, 2 Sulit; kosong = semua), `POST /totd/api/scores` | Papan skor |
 | `POST /totd/api/events` | Statistik dari game |
 | `GET /totd/api/stats?days=30` | Angka dashboard dalam JSON (`days`: 1 untuk 24 jam terakhir, 7, 30, 90, atau 0 untuk semua) |
 | `GET /totd/api/health` | Cek server hidup |

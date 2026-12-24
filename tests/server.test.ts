@@ -27,6 +27,16 @@ describe('server skor', () => {
     const { scores } = (await (await fetch(base)).json()) as { scores: { name: string }[] };
     expect(scores.map((s) => s.name)).toEqual(['SARI', 'RAKA']);
   });
+  it('memisahkan papan skor per tingkat kesulitan', async () => {
+    const s = new Store(':memory:');
+    [0, 1, 2, 1].forEach((difficulty, i) => s.addScore(entry({ id: `abcdef12-${i}`, score: 100 * (i + 1), difficulty })));
+    expect(s.topScores(10, 1).map((e) => e.score)).toEqual([400, 200]);
+    expect(s.topScores(10).map((e) => e.score)).toEqual([400, 300, 200, 100]);
+    expect(s.stats(0).leaderboards.map((b) => b.map((e) => e.score))).toEqual([[100], [400, 200], [300]]);
+    const { scores } = (await (await fetch(`${base}?difficulty=2`)).json()) as { scores: unknown[] };
+    expect(scores).toEqual([]);
+    expect((await fetch(`${base}?difficulty=9`)).status).toBe(400);
+  });
   it('menolak data tidak wajar', async () => {
     expect((await post(entry({ name: '<b>x</b>' }))).status).toBe(422);
     expect((await post(entry({ score: 1e12 }))).status).toBe(422);

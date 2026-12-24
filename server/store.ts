@@ -73,7 +73,8 @@ export interface Stats {
   timeline: { unit: 'hour' | 'day' | 'month'; points: { key: string; runs: number }[] };
   stages: StageStat[];
   platforms: PlatformStat[];
-  leaderboard: Score[];
+  /** Sepuluh besar per tingkat kesulitan: Mudah, Normal, Sulit. */
+  leaderboards: Score[][];
 }
 
 export class Store {
@@ -108,8 +109,9 @@ export class Store {
     this.db.prepare('INSERT OR IGNORE INTO scores VALUES (?,?,?,?,?,?,?,?,?)').run(s.id, s.name, s.score, s.stage, s.difficulty, s.wpm, s.accuracy, s.index, s.at);
   }
 
-  topScores(limit: number, since = 0): Score[] {
-    return this.db.prepare('SELECT id, name, score, stage, difficulty, wpm, accuracy, idx AS "index", at FROM scores WHERE at >= ? ORDER BY score DESC, at ASC LIMIT ?').all(since, limit) as unknown as Score[];
+  /** `difficulty` null = semua tingkat. */
+  topScores(limit: number, difficulty: number | null = null, since = 0): Score[] {
+    return this.db.prepare('SELECT id, name, score, stage, difficulty, wpm, accuracy, idx AS "index", at FROM scores WHERE at >= ? AND difficulty = coalesce(?, difficulty) ORDER BY score DESC, at ASC LIMIT ?').all(since, difficulty, limit) as unknown as Score[];
   }
 
   /**
@@ -186,7 +188,7 @@ export class Store {
       timeline: days === 1 ? this.hourly(since, hour) : this.timeline(since, days || Math.max(7, today - Math.floor(((runs.first ?? now) + WIB) / DAY) + 1), today),
       stages: Array.from({ length: STAGE_COUNT }, (_, i) => perStage.find((s) => s.stage === i + 1) ?? { stage: i + 1, plays: 0, clear: 0, dead: 0, quit: 0, wpm: null, accuracy: null, seconds: null }),
       platforms,
-      leaderboard: this.topScores(10, since),
+      leaderboards: [0, 1, 2].map((d) => this.topScores(10, d, since)),
     };
   }
 

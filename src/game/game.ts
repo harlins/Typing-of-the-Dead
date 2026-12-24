@@ -4,10 +4,10 @@ import type { Camera, PointLight, Post, Renderer } from '../engine/renderer';
 import { CELL, Particles, letterCell } from '../engine/sprites';
 import { Hud, type MenuItem, el } from '../ui/hud';
 import { applyUpdate, canInstall, checkUpdate, install, isInstalledApp, updateReady } from '../pwa';
-import { DIFFICULTY, boardView, resultView, statsView } from '../ui/stats-view';
+import { DIFFICULTY, boardView, resultView, statsView, topView } from '../ui/stats-view';
 import { type Arena, type Debris, Medkit, Missile, Prop, Puddle, type Target, TRAITS, Zombie } from './entities';
 import { LOOKS, type LookName, drawHuman, drawLaptopFP, drawZombie, restPose } from './models';
-import { type ScoreEntry, flushScores, loadBoard, submitScore } from './scores';
+import { type Board, type ScoreEntry, flushScores, loadBoard, submitScore } from './scores';
 import { type Encounter, LEVEL, type PropSpawn, STAGES, type Spawn, bossPhrases, wordLength } from './stages';
 import { TypingRecorder, weakLetters } from './stats';
 import { type Checkpoint, keepCheckpoint, newId, persist, profile, recordSession, save, takeCheckpoint } from './storage';
@@ -59,6 +59,8 @@ export class Game implements Arena {
   private words = new WordPicker(Math.random, save.recentWords);
   private rec = new TypingRecorder();
   private weak = '';
+  /** Leaderboard terakhir per tingkat, supaya menu tidak berkedip saat dibuka lagi. */
+  private boards = new Map<number, Board>();
   private attacker: Zombie | null = null;
   private attackRest = 0;
 
@@ -193,7 +195,7 @@ export class Game implements Arena {
         { word: 'GANTI NAMA', value: 'name', hint: save.player },
         { word: save.muted ? 'BUNYIKAN' : 'SENYAP', value: 'mute', hint: save.muted ? 'Suara mati' : 'Suara nyala' },
       ];
-      const pick = await this.hud.choose('home', [logo, el('p', 'lead', 'Ketik kata di menu untuk memilih. Begitu juga cara melawan zombie.')], items);
+      const pick = await this.hud.choose('home', [logo, el('p', 'lead', 'Ketik kata di menu untuk memilih. Begitu juga cara melawan zombie.'), this.topBoard()], items);
       this.audio.unlock();
       this.audio.chime([76, 83]);
       if (pick === 'start') return 0;
@@ -227,8 +229,29 @@ export class Game implements Arena {
   }
 
   private async showBoard(mine?: string) {
-    const b = await loadBoard();
-    await this.hud.choose('wide', boardView(b, mine), [{ word: 'BALIK', value: 0, primary: true }]);
+    let level = save.difficulty;
+    for (;;) {
+      const b = await loadBoard(level);
+      const next = await this.hud.choose('wide', boardView(b, level, mine), [
+        ...DIFFICULTY.map((name, value) => ({ word: name.toUpperCase(), value, hint: 'Lihat papan skornya' })).filter((d) => d.value !== level),
+        { word: 'BALIK', value: -1, primary: true },
+      ]);
+      if (next < 0) return;
+      level = next;
+    }
+  }
+
+  /** Leaderboard di layar menu, untuk tingkat yang sedang dipilih. Menu tidak menunggu server. */
+  private topBoard(): HTMLElement {
+    const level = save.difficulty, box = el('aside', 'topscore');
+    const show = (b: Board) => box.replaceChildren(...topView(b, level, (e) => save.scores.some((s) => s.id === e.id)));
+    const known = this.boards.get(level);
+    if (known) show(known);
+    void loadBoard(level).then((b) => {
+      this.boards.set(level, b);
+      show(b);
+    });
+    return box;
   }
 
   private async campaign(from: number, back: Checkpoint | null) {
@@ -853,7 +876,7 @@ export class Game implements Arena {
     const at = this.stand();
     const c = Math.cos(at.yaw), n = Math.sin(at.yaw);
     const local = (x: number, y: number, z: number): Vec3 => [at.pos[0] + c * x + n * z, y, at.pos[2] - n * x + c * z];
-    const pan = title ? (wide ? -1.05 : 0) : wide ? (this.scene.sari ? 0.45 : -0.35) : 0.1;
+    const pan = title ? (wide ? -0.62 : 0) : wide ? (this.scene.sari ? 0.45 : -0.35) : 0.1;
     return { eye: local(side, 1.42 + Math.sin(t * 0.4) * 0.04, dist), target: local(pan, title ? (wide ? 1.02 : 0.6) : 0.95, 0), roll: 0, fov: wide ? 0.85 : 1.1 };
   }
 

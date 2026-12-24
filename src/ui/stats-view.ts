@@ -152,8 +152,17 @@ export function statsView(player: string, sessions: readonly Session[], letters:
   ];
 }
 
-export function boardView(b: Board, mine?: string): Node[] {
-  const head = [el('h2', '', 'Papan skor'), el('p', 'help', b.online ? 'Sepuluh besar dari semua pemain.' : 'Skor yang tersimpan di browser ini.')];
+/** Lima besar untuk layar menu; di ponsel hanya tiga yang tampil. */
+export function topView(b: Board, difficulty: number, isMine: (e: ScoreEntry) => boolean): Node[] {
+  const head = el('h3', '', `Leaderboard ${DIFFICULTY[difficulty]}`);
+  const note = b.online ? [] : [el('p', '', 'Skor di browser ini')];
+  if (b.entries.length === 0) return [head, ...note, el('p', '', 'Masih kosong. Jadilah yang pertama!')];
+  const rows = b.entries.slice(0, 5).map((e) => el('li', isMine(e) ? 'me' : '', el('span', '', e.name), el('b', '', e.score.toLocaleString('id-ID'))));
+  return [head, ...note, el('ol', '', ...rows)];
+}
+
+export function boardView(b: Board, difficulty: number, mine?: string): Node[] {
+  const head = [el('h2', '', `Papan skor ${DIFFICULTY[difficulty]}`), el('p', 'help', b.online ? `Sepuluh besar dari semua pemain di tingkat ${DIFFICULTY[difficulty]}.` : 'Skor yang tersimpan di browser ini.')];
   if (b.entries.length === 0) return [...head, el('p', 'empty', 'Masih kosong. Jadilah yang pertama.')];
   const row = (e: ScoreEntry, i: number) => {
     const tr = el('tr', e.id === mine ? 'mine' : '');

@@ -127,6 +127,14 @@ nav .primary .hit { color: #c0380a; }
 .home.on { background: linear-gradient(90deg, rgb(18 8 36 / .9), rgb(18 8 36 / .55) 42%, transparent 62%); }
 .home .panel { margin: auto 0; margin-left: clamp(0px, 5vw, 90px); width: min(430px, 100%); padding: 0; background: none; border: 0; box-shadow: none; gap: 15px; }
 .lead { font-size: 18px; max-width: 34ch; }
+.topscore { position: absolute; top: 34%; right: clamp(20px, 4vw, 64px); width: clamp(210px, 23vw, 300px); font-size: 17px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; pointer-events: none; }
+.topscore h3 { font-size: 25px; color: var(--slime); margin-bottom: 6px; }
+.topscore ol { margin: 0; padding: 0; list-style: none; counter-reset: rank; }
+.topscore li { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; font: 400 21px/1.3 var(--show); counter-increment: rank; }
+.topscore li::before { content: counter(rank); flex: 0 0 20px; color: #ffc27a; }
+.topscore span { flex: 1; overflow-wrap: anywhere; }
+.topscore b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.topscore .me { color: var(--slime); }
 .logo { display: grid; justify-items: start; font: 400 16px/1 var(--show); }
 .caps { display: flex; gap: 5px; }
 .caps span { display: grid; place-items: center; width: clamp(42px, 5vw, 60px); aspect-ratio: 1; font-size: clamp(27px, 3.4vw, 41px); color: var(--ink); background: var(--cream); border-radius: 12px; border: 3px solid var(--ink); box-shadow: 0 8px 0 #b79a6a, 0 8px 0 3px var(--ink); animation: key 3.6s calc(var(--i) * .13s) infinite; }
@@ -204,6 +212,10 @@ summary { cursor: pointer; padding: 6px 0; }
   .panel { padding: 20px 16px; }
   .home.on { background: linear-gradient(rgb(18 8 36 / .25), rgb(18 8 36 / .88) 45%); }
   .home .panel { margin: auto auto 0; }
+  .topscore { position: static; width: auto; min-height: 100px; }
+  .topscore h3 { font-size: 20px; margin-bottom: 2px; }
+  .topscore li { font-size: 18px; padding: 0; }
+  .topscore li:nth-child(n + 4) { display: none; }
   .dialog { gap: 12px; padding: 10px; }
   .dialog img { width: 74px; height: 74px; }
   .dialog p { font-size: 16px; }
@@ -223,4 +235,9 @@ summary { cursor: pointer; padding: 6px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .caps span, .tag.danger .word, .life, .banner h2 { animation: none !important; }
+}
+@media (max-height: 480px) and (min-width: 721px) {
+  .topscore { top: 20px; }
+  .topscore h3 { font-size: 20px; margin-bottom: 2px; }
+  .topscore li { font-size: 18px; padding: 0; }
 }
