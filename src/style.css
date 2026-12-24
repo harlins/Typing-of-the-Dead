@@ -27,7 +27,8 @@ button { cursor: pointer; }
 .fatal { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; background: var(--ink); font-size: 20px; }
 
 /* ---------- kata di atas zombie ---------- */
-.tags, .pops { position: absolute; inset: 0; pointer-events: none; }
+/* isolation: urutan z-index antar label tidak boleh menembus ke atas menu, dialog, dan papan ketik. */
+.tags, .pops { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
 .tag { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 100%; }
 .tag .word {
   display: flex; padding: 4px 12px 5px; border-radius: 10px; white-space: nowrap;
