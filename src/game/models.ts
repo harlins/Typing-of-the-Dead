@@ -472,7 +472,7 @@ export const LOOKS = {
   bosParkir: look({ main: 0xff7a1f, accent: 0x2b3a67, pants: 0x3a4a3a, hat: 'cap', outfit: 'vest', girth: 1.35, height: 2.1, skin: 0x86ab62 }),
   bosBadut: look({ main: 0xb03ae0, accent: 0xffd447, pants: 0x35c9a0, shoe: 0xe8344e, hair: 0xff3b6b, hat: 'tophat', outfit: 'clown', girth: 1.5, height: 2.1, skin: 0xe6edd8 }),
   bosPocong: look({ body: 'pocong', main: 0xe9dcc0, accent: 0xd8a92e, skin: 0x86ab72, hat: 'crown', height: 2.2 }),
-  bosDokter: look({ main: 0xe6eef0, accent: 0xe0344e, pants: 0x46707a, hat: 'mirror', outfit: 'coat', girth: 1.15, height: 2.2, skin: 0x8dba8f, hair: 0xe8ecf0 }),
+  bosDokter: look({ main: 0xe6eef0, accent: 0xe0344e, pants: 0x46707a, hat: 'mirror', outfit: 'coat', girth: 1.15, height: 1.95, skin: 0x8dba8f, hair: 0xe8ecf0 }),
   bosBesar: look({ main: 0x2a2340, accent: 0x3ddc5b, pants: 0x2a2340, shoe: 0x0f0c18, hat: 'tophat', outfit: 'suit', girth: 1.55, height: 2.4, skin: 0x8fc05a }),
 } satisfies Record<string, Look>;
 

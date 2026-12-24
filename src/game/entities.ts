@@ -238,7 +238,9 @@ export class Zombie extends Target {
       this.pose.stagger = 1.3;
       this.pose.armOff = this.hp <= this.maxHp / 2;
       if (this.pose.armOff && this.hp + 1 > this.maxHp / 2) this.dropArm(a);
-      this.jump(0.7, -2.6);
+      // Terpental lebih rendah kalau plafonnya pendek, supaya kepala tidak menembusnya.
+      const room = clamp(a.ceiling - 2 * this.look.height, 0.15, 1.05);
+      this.jump(Math.sqrt((8 * room) / G), -2.6);
       this.landed = () => {
         a.shake(0.35);
         a.audio.thud();

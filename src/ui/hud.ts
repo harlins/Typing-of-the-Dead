@@ -166,6 +166,8 @@ export class Hud {
         tag.root.remove();
         this.tags.delete(t);
       }
+    // Batas atas label. Di layar sempit HUD memenuhi lebar layar, jadi kata harus mulai di bawahnya.
+    const roof = W > 720 ? 78 : Math.max(this.bar.offsetHeight, this.bossBox.hidden ? 0 : this.bossBox.offsetTop + this.bossBox.offsetHeight) + 4;
     const placed: { x: number; y: number; w: number; h: number }[] = [];
     // Yang paling mendesak dapat posisi terbaik; sisanya naik kalau bertumpuk.
     const order = live
@@ -207,14 +209,14 @@ export class Hud {
       const s = Math.min(1.25, Math.max(0.78, 1.45 - p.w * 0.045)) * (typing.locked === t ? 1.12 : 1);
       const w = (tag.root.offsetWidth || 60) * s, h = (tag.root.offsetHeight || 30) * s;
       const x = Math.min(W - w / 2 - 8, Math.max(w / 2 + 8, p.x * W));
-      let y = Math.min(H * 0.7, Math.max(h + 78, p.y * H));
+      let y = Math.min(H * 0.7, Math.max(h + roof, p.y * H));
       for (let k = 0; k < 8; k++) {
         const hit = placed.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 4 && y > q.y - q.h - 4 && y - h < q.y + 4);
         if (!hit) break;
         y = hit.y - hit.h - 5;
       }
       // Kalau mentok atas, taruh di bawah semua yang menghalangi.
-      if (y < h + 8) y = Math.max(...placed.filter((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 4).map((q) => q.y)) + h + 5;
+      if (y < h + (W > 720 ? 8 : roof - 1)) y = Math.max(...placed.filter((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 4).map((q) => q.y)) + h + 5;
       placed.push({ x, y, w, h });
       tag.root.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%) scale(${s})`;
       tag.root.style.zIndex = String((t.style === 'missile' ? 200 : 100) - i);
