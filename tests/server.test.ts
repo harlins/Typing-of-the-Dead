@@ -27,6 +27,16 @@ describe('server skor', () => {
     const { scores } = (await (await fetch(base)).json()) as { scores: { name: string }[] };
     expect(scores.map((s) => s.name)).toEqual(['SARI', 'RAKA']);
   });
+  it('memisahkan papan skor per tingkat kesulitan', async () => {
+    const s = new Store(':memory:');
+    [0, 1, 2, 1].forEach((difficulty, i) => s.addScore(entry({ id: `abcdef12-${i}`, score: 100 * (i + 1), difficulty })));
+    expect(s.topScores(10, 1).map((e) => e.score)).toEqual([400, 200]);
+    expect(s.topScores(10).map((e) => e.score)).toEqual([400, 300, 200, 100]);
+    expect(s.stats(0).leaderboards.map((b) => b.map((e) => e.score))).toEqual([[100], [400, 200], [300]]);
+    const { scores } = (await (await fetch(`${base}?difficulty=2`)).json()) as { scores: unknown[] };
+    expect(scores).toEqual([]);
+    expect((await fetch(`${base}?difficulty=9`)).status).toBe(400);
+  });
   it('menolak data tidak wajar', async () => {
     expect((await post(entry({ name: '<b>x</b>' }))).status).toBe(422);
     expect((await post(entry({ score: 1e12 }))).status).toBe(422);
@@ -49,7 +59,7 @@ describe('server skor', () => {
 
 describe('path /totd', () => {
   it('menyajikan dashboard dan API, dengan atau tanpa awalan yang dipotong nginx', async () => {
-    for (const path of ['/totd', '/totd/', '/totd?days=7', '/']) {
+    for (const path of ['/totd', '/totd/', '/totd?days=1', '/totd?days=7', '/']) {
       const res = await fetch(site + path);
       expect(res.headers.get('content-type')).toContain('text/html');
       expect(await res.text()).toContain('Analisis per level');
@@ -108,6 +118,15 @@ describe('statistik', () => {
     send(s, 'client-aa', 'web', play('run-aaaa4', now - 200 * DAY));
     expect(s.stats(0, now).timeline).toMatchObject({ unit: 'month' });
     expect(s.stats(0, now).timeline.points).toHaveLength(7);
+  });
+  it('24 jam terakhir dihitung per jam WIB, melewati tengah malam', () => {
+    const s = new Store(':memory:'), at = now + 25 * 60_000; // 10.25 WIB
+    s.addEvents({ client: 'client-aa', platform: 'web', events: [play('run-aaaa1', at), play('run-aaaa2', now), play('run-aaaa3', now - 23 * 3_600_000), play('run-aaaa4', now - 23 * 3_600_000 - 1), stage('run-aaaa4', 1, 'clear', now - DAY)] }, at);
+    const r = s.stats(1, at), p = r.timeline.points;
+    expect(r.timeline.unit).toBe('hour');
+    expect(p).toHaveLength(24);
+    expect([p[0], p[22], p[23]]).toEqual([{ key: '2026-12-23T11', runs: 1 }, { key: '2026-12-24T09', runs: 0 }, { key: '2026-12-24T10', runs: 2 }]);
+    expect(r.totals).toMatchObject({ runs: 3, seconds: 0 });
   });
   it('mengenali perangkat, termasuk iPad yang mengaku Mac', () => {
     const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15';

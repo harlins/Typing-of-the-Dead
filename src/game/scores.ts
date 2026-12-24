@@ -35,20 +35,21 @@ export async function flushScores(): Promise<void> {
 }
 
 export function submitScore(e: ScoreEntry): Promise<void> {
-  save.scores = rank([...save.scores, e]).slice(0, 50);
+  save.scores = [0, 1, 2].flatMap((d) => rank([...save.scores, e].filter((s) => s.difficulty === d)).slice(0, 20));
   if (API) save.pending = [...save.pending, e].slice(-50);
   persist();
   return flushScores();
 }
 
-export async function loadBoard(): Promise<Board> {
+/** Sepuluh besar satu tingkat kesulitan. */
+export async function loadBoard(difficulty: number): Promise<Board> {
   if (API) {
     try {
-      const body = (await (await call(`/scores?limit=${TOP}`)).json()) as { scores: ScoreEntry[] };
+      const body = (await (await call(`/scores?limit=${TOP}&difficulty=${difficulty}`)).json()) as { scores: ScoreEntry[] };
       return { entries: body.scores, online: true };
     } catch {
       // Server tidak terjangkau: tampilkan skor lokal.
     }
   }
-  return { entries: rank(save.scores).slice(0, TOP), online: false };
+  return { entries: rank(save.scores.filter((s) => s.difficulty === difficulty)).slice(0, TOP), online: false };
 }

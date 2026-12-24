@@ -23,6 +23,7 @@ const MAX_EVENTS = 50;
 /** Hari di dashboard dihitung menurut WIB. */
 const WIB = 7 * 3_600_000;
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 
 type Row = Record<string, unknown>;
 const isRow = (v: unknown): v is Row => typeof v === 'object' && v !== null;
@@ -66,13 +67,14 @@ export interface PlatformStat {
   installs: number;
 }
 export interface Stats {
-  /** 0 = sejak awal. */
+  /** 0 = sejak awal, 1 = 24 jam terakhir (bukan sejak tengah malam). */
   days: number;
   totals: { runs: number; devices: number; installs: number; finished: number; seconds: number };
-  timeline: { unit: 'day' | 'month'; points: { key: string; runs: number }[] };
+  timeline: { unit: 'hour' | 'day' | 'month'; points: { key: string; runs: number }[] };
   stages: StageStat[];
   platforms: PlatformStat[];
-  leaderboard: Score[];
+  /** Sepuluh besar per tingkat kesulitan: Mudah, Normal, Sulit. */
+  leaderboards: Score[][];
 }
 
 export class Store {
@@ -107,8 +109,9 @@ export class Store {
     this.db.prepare('INSERT OR IGNORE INTO scores VALUES (?,?,?,?,?,?,?,?,?)').run(s.id, s.name, s.score, s.stage, s.difficulty, s.wpm, s.accuracy, s.index, s.at);
   }
 
-  topScores(limit: number, since = 0): Score[] {
-    return this.db.prepare('SELECT id, name, score, stage, difficulty, wpm, accuracy, idx AS "index", at FROM scores WHERE at >= ? ORDER BY score DESC, at ASC LIMIT ?').all(since, limit) as unknown as Score[];
+  /** `difficulty` null = semua tingkat. */
+  topScores(limit: number, difficulty: number | null = null, since = 0): Score[] {
+    return this.db.prepare('SELECT id, name, score, stage, difficulty, wpm, accuracy, idx AS "index", at FROM scores WHERE at >= ? AND difficulty = coalesce(?, difficulty) ORDER BY score DESC, at ASC LIMIT ?').all(since, difficulty, limit) as unknown as Score[];
   }
 
   /**
@@ -160,7 +163,9 @@ export class Store {
 
   stats(days: number, now = Date.now()): Stats {
     const today = Math.floor((now + WIB) / DAY);
-    const since = days > 0 ? (today - days + 1) * DAY - WIB : 0;
+    // 24 jam terakhir: jam yang sedang berjalan dan 23 jam sebelumnya.
+    const hour = Math.floor((now + WIB) / HOUR);
+    const since = days === 1 ? (hour - 23) * HOUR - WIB : days > 0 ? (today - days + 1) * DAY - WIB : 0;
     const one = (sql: string) => this.db.prepare(sql).get(since) as Record<string, number>;
     const all = (sql: string) => this.db.prepare(sql).all(since) as Record<string, string | number | null>[];
 
@@ -180,11 +185,19 @@ export class Store {
     return {
       days,
       totals: { runs: runs.n, devices: runs.devices, installs: platforms.reduce((s, p) => s + p.installs, 0), finished: played.finished, seconds: played.seconds },
-      timeline: this.timeline(since, days || Math.max(7, today - Math.floor(((runs.first ?? now) + WIB) / DAY) + 1), today),
+      timeline: days === 1 ? this.hourly(since, hour) : this.timeline(since, days || Math.max(7, today - Math.floor(((runs.first ?? now) + WIB) / DAY) + 1), today),
       stages: Array.from({ length: STAGE_COUNT }, (_, i) => perStage.find((s) => s.stage === i + 1) ?? { stage: i + 1, plays: 0, clear: 0, dead: 0, quit: 0, wpm: null, accuracy: null, seconds: null }),
       platforms,
-      leaderboard: this.topScores(10, since),
+      leaderboards: [0, 1, 2].map((d) => this.topScores(10, d, since)),
     };
+  }
+
+  /** Permainan per jam selama 24 jam. Jam kosong tetap ada. */
+  private hourly(since: number, last: number): Stats['timeline'] {
+    const rows = this.db.prepare(`SELECT (at + ${WIB}) / ${HOUR} AS hour, COUNT(*) AS n FROM runs WHERE at >= ? GROUP BY hour`).all(since) as { hour: number; n: number }[];
+    const count = new Map(rows.map((r) => [r.hour, r.n]));
+    const points = Array.from({ length: 24 }, (_, i) => last - 23 + i).map((h) => ({ key: new Date(h * HOUR).toISOString().slice(0, 13), runs: count.get(h) ?? 0 }));
+    return { unit: 'hour', points };
   }
 
   /** Permainan per hari, atau per bulan kalau rentangnya panjang. Hari kosong tetap ada. */
