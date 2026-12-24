@@ -86,6 +86,9 @@ export interface PickOptions {
 /** Kira-kira sebanyak kata di beberapa stage. */
 const RECENT_LIMIT = 200;
 
+/** Huruf yang jarang atau tidak pernah ada di kosakata. */
+const RARE = [...'QXZVFYW'];
+
 export class WordPicker {
   /** `recent`: kata yang sudah muncul, dari yang terlama. Diubah di tempat, jadi bisa disimpan antar permainan. */
   constructor(private rnd: () => number = Math.random, private recent: string[] = []) {}
@@ -124,11 +127,10 @@ export class WordPicker {
     return this.remember(pool[Math.floor(this.rnd() * pool.length)]);
   }
 
-  /** Satu huruf untuk benda lemparan; diusahakan beda dari awalan kata lain. */
+  /** Satu huruf langka untuk benda lemparan, yang tidak ada di kata mana pun di arena supaya tidak tertangkis tanpa sengaja. */
   letter(active: readonly string[]): string {
-    const used = new Set(active.map((a) => a[0]));
-    const free = [...'ABCDEFGHIJKLMNOPRSTUWY'].filter((c) => !used.has(c));
-    const pool = free.length > 0 ? free : [...'QVXZ'];
+    const free = RARE.filter((c) => !active.some((a) => a.includes(c)));
+    const pool = free.length > 0 ? free : RARE.filter((c) => !active.includes(c));
     return pool[Math.floor(this.rnd() * pool.length)];
   }
 

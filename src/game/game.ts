@@ -767,11 +767,12 @@ export class Game implements Arena {
     this.fx.emit(...from, { cell: CELL.flare, color: rgb(0xc8ff8a), size: [0.16, 0.24], life: [0.05, 0.08], add: 1 });
     this.flashLight(from, [3, 5, 2], 0.1, 7);
     for (const t of r.hits) {
-      const done = t === r.completed;
+      const done = t === r.completed || r.blocked.includes(t);
       if (done) t.done = true;
       this.bullets.push({ letter: letterCell(c), from, target: t, t: 0, land: () => this.land(t, done) });
     }
-    if (r.completed) this.rec.completed(now);
+    // Tangkisan di tengah kata tidak menghentikan hitungan waktu kata itu.
+    if (this.typing.buffer === '') this.rec.completed(now);
   }
 
   private land(t: Target, done: boolean) {

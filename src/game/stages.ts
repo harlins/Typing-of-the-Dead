@@ -110,7 +110,7 @@ export const STAGES: StageDef[] = [
     speed: 1.08,
     encounters: [
       { s: 10, spawns: [z('badut', 'side', -2.5, 12, 0), z('kantor', 'walk', 2, 15, 1), z('badut', 'side', 2.5, 12, 4)] },
-      { s: 30, tip: 'Benda terbang cukup satu huruf!', props: [oil(2.8, 8)], spawns: [z('emak', 'walk', 0, 15, 0), z('pelari', 'walk', -2.5, 19, 2), z('kantor2', 'rise', 2, 11, 5), z('badut', 'drop', -1, 9, 7)] },
+      { s: 30, tip: 'Benda terbang cukup satu huruf, kapan saja!', props: [oil(2.8, 8)], spawns: [z('emak', 'walk', 0, 15, 0), z('pelari', 'walk', -2.5, 19, 2), z('kantor2', 'rise', 2, 11, 5), z('badut', 'drop', -1, 9, 7)] },
       { s: 64, kit: true, props: [gas(-2.8, 9)], spawns: [z('emak', 'walk', -2.4, 14, 0), z('emak', 'walk', 2.4, 15, 1), z('bakso', 'walk', 0, 17, 3), z('pelari', 'side', 3, 13, 6), z('badut', 'side', -3, 13, 8)] },
       { s: 86, props: [gas(2.8, 9), oil(-2.6, 7)], spawns: [z('badut', 'drop', -1.5, 11, 0), z('badut', 'drop', 1.5, 12, 0.6), z('emak', 'walk', 0, 16, 2), z('bakso', 'side', -3, 14, 5), z('pelari', 'walk', 2, 20, 7), z('pelari', 'walk', -2, 20, 8)] },
     ],

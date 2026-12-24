@@ -63,6 +63,21 @@ describe('TypingEngine', () => {
     expect(e.buffer).toBe('');
   });
 
+  it('benda lemparan bisa ditangkis di tengah kata tanpa menghapus progres', () => {
+    const e = new TypingEngine<ReturnType<typeof z>>(), sandal = z('S'), withSandal = [...all, sandal];
+    type(e, 'APE', withSandal);
+    expect(e.press('S', withSandal)).toEqual({ type: 'hit', hits: [sandal], dropped: [], completed: null, blocked: [sandal] });
+    expect([e.buffer, e.locked]).toEqual(['APE', apel]);
+    expect(e.press('L', all)).toMatchObject({ completed: apel, blocked: [] });
+  });
+
+  it('huruf lemparan yang sama dengan huruf berikutnya mengenai keduanya', () => {
+    const e = new TypingEngine<ReturnType<typeof z>>(), pai = z('E');
+    type(e, 'AP', [...all, pai]);
+    expect(e.press('E', [...all, pai])).toMatchObject({ hits: [apel, pai], dropped: [apung], blocked: [pai] });
+    expect(e.locked).toBe(apel);
+  });
+
   it('spasi pada frasa bos tidak perlu diketik', () => {
     expect(toKeys('Tutup laptop!')).toBe('TUTUPLAPTOP');
   });
@@ -88,6 +103,23 @@ describe('WordPicker', () => {
 
   it('memunculkan awalan kembar saat diminta', () => {
     for (let i = 0; i < 50; i++) expect(new WordPicker().pick({ min: 4, max: 6, stage: 0, active: ['APEL'], shareChance: 1 })[0]).toBe('A');
+  });
+
+  it('huruf lemparan langka, tidak ada di kata yang tampil, dan berbeda satu sama lain', () => {
+    const p = new WordPicker(), seen = new Set<string>();
+    for (let i = 0; i < 500; i++) {
+      const active: string[] = [];
+      for (let k = 0; k < 7; k++) active.push(p.pick({ min: 4, max: 9, stage: i % 5, active }));
+      for (let k = 0; k < 3; k++) {
+        const c = p.letter(active);
+        expect(c).toMatch(/^[QXZVFYW]$/);
+        if (k < 2) expect(active.some((w) => w.includes(c))).toBe(false);
+        expect(active).not.toContain(c);
+        active.push(c);
+        seen.add(c);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(5);
   });
 
   it('menghindari huruf yang sedang diketik', () => {
