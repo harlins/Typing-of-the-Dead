@@ -10,7 +10,7 @@ import { LOOKS, type LookName, drawHuman, drawLaptopFP, drawZombie, restPose } f
 import { type Board, type ScoreEntry, flushScores, loadBoard, submitScore } from './scores';
 import { type Encounter, LEVEL, type PropSpawn, STAGES, type Spawn, bossPhrases, wordLength } from './stages';
 import { TypingRecorder, stageBonus, weakLetters } from './stats';
-import { type Checkpoint, type Typed, keepCheckpoint, newId, persist, profile, recordSession, save, takeCheckpoint } from './storage';
+import { type Checkpoint, type Typed, endResume, keepCheckpoint, keepResume, newId, pendingResume, persist, profile, recordSession, save, takeCheckpoint } from './storage';
 import { BOSS_QUOTES, CHAPTERS, ENDING, type Line, NAMES, type Speaker } from './story';
 import { flushEvents, track } from './telemetry';
 import { TypingEngine } from './typing';
@@ -132,9 +132,11 @@ export class Game implements Arena {
     // Ada titik lanjut kalau halaman baru saja dimuat ulang oleh update di antara dua stage.
     let back = takeCheckpoint();
     for (;;) {
-      const from = back?.stage ?? (await this.titleMenu());
+      const updated = back !== null;
+      const start = back ?? (await this.titleMenu());
       try {
-        await this.campaign(from, back);
+        if (typeof start === 'number') await this.campaign(start, null);
+        else await this.campaign(start.stage, start, updated ? 'Game sudah diperbarui ke versi terbaru.' : `Lanjut dari stage ${start.stage + 1}.`);
       } catch (e) {
         if (!(e instanceof Aborted)) throw e;
       }
@@ -177,7 +179,8 @@ export class Game implements Arena {
     this.audio.music('title');
   }
 
-  private async titleMenu(): Promise<number> {
+  /** Stage untuk permainan baru, atau permainan lama yang dilanjutkan. */
+  private async titleMenu(): Promise<number | Checkpoint> {
     for (;;) {
       const logo = el('h1', 'logo');
       logo.setAttribute('aria-label', 'Typing of the Dead');
@@ -187,8 +190,10 @@ export class Game implements Arena {
         return k;
       }));
       logo.append(caps, el('span', 'of', 'of the'), el('span', 'dead', 'DEAD'));
+      const saved = pendingResume(STAGES.length);
       const items: MenuItem<string>[] = [
-        { word: 'MULAI', value: 'start', hint: `Stage 1 · ${DIFFICULTY[save.difficulty]}`, primary: true },
+        ...(saved ? [{ word: 'LANJUTKAN', value: 'resume', hint: `Stage ${saved.stage + 1} · ${DIFFICULTY[saved.difficulty]} · ${Math.round(saved.score).toLocaleString('id-ID')}`, primary: true }] : []),
+        { word: 'MULAI', value: 'start', hint: `Stage 1 · ${DIFFICULTY[save.difficulty]}`, primary: !saved },
         ...(save.unlocked > 0 ? [{ word: 'PILIH STAGE', value: 'stage', hint: `Terbuka sampai stage ${save.unlocked + 1}` }] : []),
         ...(canInstall() ? [{ word: 'PASANG', value: 'install', hint: 'Jadikan aplikasi' }] : []),
         { word: 'TINGKAT', value: 'level', hint: DIFFICULTY[save.difficulty] },
@@ -200,6 +205,11 @@ export class Game implements Arena {
       const pick = await this.hud.choose('home', [logo, el('p', 'lead', 'Ketik kata di menu untuk memilih. Begitu juga cara melawan zombie.'), this.topBoard()], items);
       this.audio.unlock();
       this.audio.chime([76, 83]);
+      if (pick === 'resume' && saved) {
+        save.difficulty = saved.difficulty;
+        persist();
+        return saved;
+      }
       if (pick === 'start') return 0;
       if (pick === 'stage') {
         const s = await this.hud.choose('', [el('h2', '', 'Mulai dari mana?'), el('p', 'help', 'Skor dihitung dari nol di stage yang dipilih.')], [
@@ -256,12 +266,17 @@ export class Game implements Arena {
     return box;
   }
 
-  private async campaign(from: number, back: Checkpoint | null) {
+  /** Keadaan sekarang sebagai titik mulai sebuah stage. */
+  private checkpoint(stage: number, hp = this.hp): Checkpoint {
+    return { stage, run: this.runId, score: this.score, hp, combo: this.combo, credits: this.credits, typed: this.typed.map(({ wpm, accuracy, index }) => ({ wpm, accuracy, index })) };
+  }
+
+  private async campaign(from: number, back: Checkpoint | null, notice = '') {
     const lv = LEVEL[save.difficulty];
     this.score = this.combo = 0;
     this.hp = 100;
     this.credits = lv.credits;
-    this.typed = back?.typed ?? [];
+    this.typed = [...(back?.typed ?? [])];
     this.runId = newId();
     if (back) {
       this.runId = back.run;
@@ -269,22 +284,25 @@ export class Game implements Arena {
       this.hp = back.hp;
       this.combo = back.combo;
       this.credits = back.credits;
-      this.hud.toast('Game sudah diperbarui ke versi terbaru.');
+      this.hud.toast(notice);
     } else track({ type: 'play', run: this.runId, stage: from + 1, difficulty: save.difficulty, pwa: isInstalledApp() });
     for (let i = from; i < STAGES.length; i++) {
       // Yang baru saja dimuat ulang tidak dimuat ulang lagi, supaya tidak pernah berputar-putar.
       const resumed = back !== null && i === from;
-      if (updateReady() && !resumed && keepCheckpoint({ stage: i, run: this.runId, score: this.score, hp: this.hp, combo: this.combo, credits: this.credits, typed: this.typed.map(({ wpm, accuracy, index }) => ({ wpm, accuracy, index })) })) await this.updateNow();
+      if (updateReady() && !resumed && keepCheckpoint(this.checkpoint(i))) await this.updateNow();
       checkUpdate();
       await this.playStage(i);
       if (i + 1 < STAGES.length) {
-        save.unlocked = Math.max(save.unlocked, i + 1);
-        persist();
-        this.hp = Math.min(100, this.hp + 40);
+        this.hp = this.healed();
       }
     }
     await this.ending();
     await this.finishRun(6);
+  }
+
+  /** Nyawa di awal stage berikutnya. */
+  private healed() {
+    return Math.min(100, this.hp + 40);
   }
 
   private updateNow() {
@@ -355,6 +373,8 @@ export class Game implements Arena {
     this.score += bonus;
     const session = recordSession(this.rec, i, save.difficulty, this.score - scoreAt);
     if (session) this.typed.push(session);
+    // Disimpan sebelum layar hasil, jadi aman walau tab ditutup di sini.
+    if (i + 1 < STAGES.length) keepResume(this.checkpoint(i + 1, this.healed()));
     const g = m.accuracy * 60 + Math.min(40, m.wpm * 0.7);
     const rank = g >= 92 ? 'S' : g >= 82 ? 'A' : g >= 70 ? 'B' : g >= 58 ? 'C' : 'D';
     this.audio.chime();
@@ -381,6 +401,7 @@ export class Game implements Arena {
 
   /** Kirim skor lalu tampilkan papan skor. */
   private async finishRun(stage: number) {
+    endResume(this.runId);
     const mean = (k: keyof Typed) => this.typed.reduce((s, t) => s + t[k], 0) / Math.max(1, this.typed.length);
     const e: ScoreEntry = {
       id: newId(), name: save.player, score: Math.round(this.score), stage, difficulty: save.difficulty,
@@ -430,7 +451,7 @@ export class Game implements Arena {
     this.audio.suspend(true);
     const v = await this.hud.choose('', [el('h2', '', 'Dijeda'), el('p', 'help', 'Backspace melepas target yang terkunci.')], [
       { word: 'TERUSKAN', value: 'go', primary: true },
-      { word: 'KELUAR', value: 'quit', hint: 'Skor sesi ini tidak dikirim' },
+      { word: 'KELUAR', value: 'quit', hint: save.resume?.run === this.runId ? 'Bisa dilanjutkan dari awal stage ini' : 'Skor sesi ini tidak dikirim' },
     ]);
     this.paused = false;
     this.audio.suspend(false);

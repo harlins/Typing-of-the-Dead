@@ -23,6 +23,8 @@ interface Save {
   events: GameEvent[];
   /** Kata yang baru muncul, supaya permainan berikutnya memakai kata lain. */
   recentWords: string[];
+  /** Permainan yang belum selesai, untuk tombol LANJUTKAN. */
+  resume: Resume | null;
   /** Sudah dipasang sebagai aplikasi dari browser ini. */
   installed: boolean;
 }
@@ -30,7 +32,7 @@ interface Save {
 const KEY = 'typing-of-the-dead/v1';
 const MAX_SESSIONS = 300;
 
-const blank = (): Save => ({ player: '', difficulty: 1, muted: false, unlocked: 0, profiles: {}, scores: [], pending: [], client: '', events: [], recentWords: [], installed: false });
+const blank = (): Save => ({ player: '', difficulty: 1, muted: false, unlocked: 0, profiles: {}, scores: [], pending: [], client: '', events: [], recentWords: [], resume: null, installed: false });
 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -65,6 +67,34 @@ export interface Checkpoint {
   /** Angka ketikan tiap stage yang sudah dimainkan. */
   typed?: Typed[];
 }
+/** Checkpoint yang bertahan walau tab ditutup. Hanya untuk pemain dan tingkat yang sama. */
+export interface Resume extends Checkpoint {
+  player: string;
+  difficulty: number;
+}
+
+/** Catat posisi setelah sebuah stage tamat. */
+export function keepResume(c: Checkpoint) {
+  save.resume = { ...c, player: save.player, difficulty: save.difficulty };
+  save.unlocked = Math.max(save.unlocked, c.stage);
+  persist();
+}
+
+/** Permainan pemain ini yang bisa dilanjutkan; null kalau tidak ada atau datanya rusak. */
+export function pendingResume(stages: number): Resume | null {
+  const r = save.resume;
+  const ok = r && r.player === save.player && Number.isInteger(r.stage) && r.stage > 0 && r.stage < stages && [0, 1, 2].includes(r.difficulty)
+    && [r.score, r.hp, r.combo, r.credits].every(Number.isFinite) && r.hp > 0 && typeof r.run === 'string';
+  return ok ? r : null;
+}
+
+/** Permainan ini sudah berakhir, jadi tidak bisa dilanjutkan lagi. */
+export function endResume(run: string) {
+  if (save.resume?.run !== run) return;
+  save.resume = null;
+  persist();
+}
+
 const CHECKPOINT = 'typing-of-the-dead/lanjut';
 
 /** true kalau berhasil disimpan. Memakai sessionStorage: hanya berlaku untuk tab ini. */
