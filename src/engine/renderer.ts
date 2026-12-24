@@ -123,7 +123,7 @@ export class Renderer {
   private spriteData = new Float32Array(SPRITE_STRIDE * 1500);
   private spriteCount = 0;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 tidak tersedia');
     this.gl = gl;

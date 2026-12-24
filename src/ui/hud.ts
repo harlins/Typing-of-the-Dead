@@ -80,6 +80,7 @@ export class Hud {
 
   private touchKeys() {
     const pad = el('div', 'keys');
+    const keys: { b: HTMLElement; press: () => void }[] = [];
     for (const r of ['QWERTYUIOP', 'ASDFGHJKL>', 'ZXCVBNM<']) {
       const line = el('div');
       for (const c of r) {
@@ -87,18 +88,46 @@ export class Hud {
         b.type = 'button';
         if (c === '<') b.setAttribute('aria-label', 'Hapus');
         if (c === '>') b.setAttribute('aria-label', 'Enter');
-        b.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          if (c === '<') this.onBackspace();
-          else if (c === '>') this.key('Enter');
-          else this.onLetter(c);
-        });
+        keys.push({ b, press: () => (c === '<' ? this.onBackspace() : c === '>' ? this.key('Enter') : this.onLetter(c)) });
         line.append(b);
       }
       pad.append(line);
     }
+    // Sentuhan di sela tombol dianggap mengenai tombol terdekat.
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const far = (b: HTMLElement) => {
+        const q = b.getBoundingClientRect();
+        return Math.hypot(Math.max(q.left - e.clientX, 0, e.clientX - q.right), Math.max(q.top - e.clientY, 0, e.clientY - q.bottom));
+      };
+      const near = keys.map((k) => ({ k, d: far(k.b) })).reduce((a, b) => (b.d < a.d ? b : a));
+      if (near.d < 16) near.k.press();
+    });
     this.root.append(pad);
     document.body.classList.add('touch');
+    this.askUpright();
+  }
+
+  /** Ponsel mendatar terlalu pendek untuk gambar dan papan ketik sekaligus. Tablet tidak terpengaruh. */
+  private askUpright() {
+    const o = screen.orientation;
+    if (!o || Math.min(screen.width, screen.height) >= 540) return;
+    const stay = el('button', '', 'Tetap mendatar');
+    stay.type = 'button';
+    const box = el('div', 'upright', el('i'), el('h2', '', 'Putar ponselmu'), el('p', '', 'Game ini lebih nyaman dimainkan dengan ponsel tegak.'), stay);
+    box.setAttribute('role', 'alertdialog');
+    let accepted = false;
+    const check = () => {
+      box.hidden = accepted || !o.type.startsWith('landscape');
+      if (!box.hidden) this.onPause();
+    };
+    stay.addEventListener('click', () => {
+      accepted = true;
+      check();
+    });
+    o.addEventListener('change', check);
+    this.root.append(box);
+    box.hidden = !o.type.startsWith('landscape');
   }
 
   show(on: boolean) {
@@ -129,7 +158,8 @@ export class Hud {
   // ---------------------------------------------------------------- label kata
 
   labels(targets: readonly Target[], typing: TypingEngine<Target>, r: Renderer, at: (t: Target) => Vec3) {
-    const W = this.root.clientWidth, H = this.root.clientHeight;
+    // Tinggi kanvas, bukan layar: di ponsel kanvas berhenti di balik papan ketik.
+    const W = this.root.clientWidth, H = r.canvas.clientHeight;
     const live = targets.filter((t) => t.typeable);
     for (const [t, tag] of this.tags)
       if (!live.includes(t)) {

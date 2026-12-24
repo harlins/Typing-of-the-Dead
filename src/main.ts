@@ -32,7 +32,7 @@ async function boot() {
   if (import.meta.env.DEV) {
     // Untuk tes otomatis: ?manual mematikan loop, frame dimajukan lewat step().
     const step = (seconds: number, draw = true) => {
-      r.resize(innerWidth, innerHeight);
+      r.resize(canvas.clientWidth, canvas.clientHeight);
       for (let t = 0; t < seconds; t += 1 / 60) game.update(1 / 60);
       if (draw) game.render();
     };
@@ -53,7 +53,7 @@ async function boot() {
         slow = frames = 0;
       }
     }
-    r.resize(innerWidth, innerHeight);
+    r.resize(canvas.clientWidth, canvas.clientHeight);
     game.update(dt);
     game.render();
     requestAnimationFrame(frame);

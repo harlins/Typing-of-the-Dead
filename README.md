@@ -43,6 +43,7 @@ Di HP dan tablet muncul keyboard di layar, lengkap dengan Enter; dialog punya to
 - **Bos** besar dan lambat. Satu kata sama dengan satu nyawa bos; ledakan juga mengurangi satu nyawa.
 - Kata zombie, benda, dan frasa bos diacak setiap permainan. Kata yang baru muncul disisihkan dulu, juga setelah halaman
   dimuat ulang.
+- Di layar sentuh, papan ketik game muncul sendiri. Ponsel dimainkan tegak; tablet bisa tegak atau mendatar.
 - Leaderboard dipisah per tingkat kesulitan. Layar menu menampilkan lima besar untuk tingkat yang sedang dipilih.
 - Tingkat kesulitan mengubah panjang kata dan frasa bos, kecepatan zombie, jumlah zombie sekaligus, kerusakan, dan kredit:
 
