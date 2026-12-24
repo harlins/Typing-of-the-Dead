@@ -90,7 +90,7 @@ VITE_SCORE_API= npm run build                           # build tanpa server
 | `GET /totd` | Dashboard: jumlah permainan, leaderboard, analisis per level, perangkat, pemasangan PWA |
 | `GET /totd/api/scores?limit=10`, `POST /totd/api/scores` | Papan skor |
 | `POST /totd/api/events` | Statistik dari game |
-| `GET /totd/api/stats?days=30` | Angka dashboard dalam JSON (`days`: 7, 30, 90, atau 0 untuk semua) |
+| `GET /totd/api/stats?days=30` | Angka dashboard dalam JSON (`days`: 1 untuk 24 jam terakhir, 7, 30, 90, atau 0 untuk semua) |
 | `GET /totd/api/health` | Cek server hidup |
 
 | Variabel | Dipakai oleh | Default |

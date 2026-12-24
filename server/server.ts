@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { RANGES, dashboard } from './dashboard.ts';
+import { DEFAULT_DAYS, RANGES, dashboard } from './dashboard.ts';
 import { Store, parseScore } from './store.ts';
 
 export interface Options {
@@ -86,8 +86,8 @@ export function createGameServer(o: Options): Server {
       // Awalan boleh diteruskan utuh oleh nginx, boleh juga sudah dipotong.
       const path = base && (url.pathname === base || url.pathname.startsWith(`${base}/`)) ? url.pathname.slice(base.length) : url.pathname;
       const get = req.method === 'GET' || req.method === 'HEAD', post = req.method === 'POST';
-      const range = Number(url.searchParams.get('days') ?? RANGES[1].days);
-      const days = RANGES.some((r) => r.days === range) ? range : RANGES[1].days;
+      const range = Number(url.searchParams.get('days') ?? DEFAULT_DAYS);
+      const days = RANGES.some((r) => r.days === range) ? range : DEFAULT_DAYS;
 
       if (req.method === 'OPTIONS') return send(204);
       if (get && (path === '' || path === '/')) {

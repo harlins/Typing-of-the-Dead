@@ -2,11 +2,13 @@
 import type { PlatformStat, StageStat, Stats } from './store.ts';
 
 export const RANGES = [
+  { days: 1, name: '24 jam' },
   { days: 7, name: '7 hari' },
   { days: 30, name: '30 hari' },
   { days: 90, name: '90 hari' },
   { days: 0, name: 'Semua' },
 ] as const;
+export const DEFAULT_DAYS = 30;
 
 const STAGES = ['Kota', 'Pasar malam', 'Kuburan', 'Rumah sakit', 'Pabrik'];
 const DIFFICULTY = ['Mudah', 'Normal', 'Sulit'];
@@ -20,7 +22,9 @@ const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const hours = (s: number) => (s < 5400 ? `${n(s / 60)} menit` : `${(s / 3600).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jam`);
 const dash = (v: number | null, show: (v: number) => string) => (v === null ? '–' : show(v));
-const keyDate = (key: string, unit: 'day' | 'month') =>
+type Unit = Stats['timeline']['unit'];
+const PER: Record<Unit, string> = { hour: 'jam', day: 'hari', month: 'bulan' };
+const keyDate = (key: string, unit: Unit): string => unit === 'hour' ? `${keyDate(key.slice(0, 10), 'day')} ${key.slice(11)}.00` :
   new Date(unit === 'day' ? key : `${key}-01`).toLocaleDateString('id-ID', unit === 'day' ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** Batas atas sumbu yang bulat dan bisa dibagi dua. */
@@ -34,7 +38,7 @@ function timeline({ unit, points }: Stats['timeline']): string {
   const max = ceiling(Math.max(...points.map((p) => p.runs)));
   const total = points.reduce((s, p) => s + p.runs, 0);
   const best = points.reduce((a, b) => (b.runs > a.runs ? b : a));
-  const per = unit === 'day' ? 'hari' : 'bulan';
+  const per = PER[unit];
   const label = total > 0 ? `Terbanyak ${n(best.runs)} permainan, ${keyDate(best.key, unit)}.` : 'Belum ada permainan di rentang ini.';
   const bars = points.map((p, i) => {
     const side = i < points.length * 0.2 ? ' l' : i > points.length * 0.8 ? ' r' : '';
@@ -97,7 +101,7 @@ export function dashboard(s: Stats, o: { base: string; gameUrl?: string }): stri
 ${CSS}</style></head><body>
 <header><div class="wrap">
 <img src="${o.base}/assets/icon.png" width="132" height="132" alt="">
-<div><h1>Typing of the Dead</h1><p>Statistik permainan. Hari dihitung menurut WIB.</p></div>${play}
+<div><h1>Typing of the Dead</h1><p>Statistik permainan. Jam dan hari menurut WIB.</p></div>${play}
 </div></header>
 <main class="wrap">
 <nav aria-label="Rentang waktu">${tabs}</nav>

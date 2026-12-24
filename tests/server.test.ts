@@ -49,7 +49,7 @@ describe('server skor', () => {
 
 describe('path /totd', () => {
   it('menyajikan dashboard dan API, dengan atau tanpa awalan yang dipotong nginx', async () => {
-    for (const path of ['/totd', '/totd/', '/totd?days=7', '/']) {
+    for (const path of ['/totd', '/totd/', '/totd?days=1', '/totd?days=7', '/']) {
       const res = await fetch(site + path);
       expect(res.headers.get('content-type')).toContain('text/html');
       expect(await res.text()).toContain('Analisis per level');
@@ -108,6 +108,15 @@ describe('statistik', () => {
     send(s, 'client-aa', 'web', play('run-aaaa4', now - 200 * DAY));
     expect(s.stats(0, now).timeline).toMatchObject({ unit: 'month' });
     expect(s.stats(0, now).timeline.points).toHaveLength(7);
+  });
+  it('24 jam terakhir dihitung per jam WIB, melewati tengah malam', () => {
+    const s = new Store(':memory:'), at = now + 25 * 60_000; // 10.25 WIB
+    s.addEvents({ client: 'client-aa', platform: 'web', events: [play('run-aaaa1', at), play('run-aaaa2', now), play('run-aaaa3', now - 23 * 3_600_000), play('run-aaaa4', now - 23 * 3_600_000 - 1), stage('run-aaaa4', 1, 'clear', now - DAY)] }, at);
+    const r = s.stats(1, at), p = r.timeline.points;
+    expect(r.timeline.unit).toBe('hour');
+    expect(p).toHaveLength(24);
+    expect([p[0], p[22], p[23]]).toEqual([{ key: '2026-12-23T11', runs: 1 }, { key: '2026-12-24T09', runs: 0 }, { key: '2026-12-24T10', runs: 2 }]);
+    expect(r.totals).toMatchObject({ runs: 3, seconds: 0 });
   });
   it('mengenali perangkat, termasuk iPad yang mengaku Mac', () => {
     const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15';
