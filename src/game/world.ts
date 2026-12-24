@@ -475,8 +475,11 @@ function kuburan(c: Ctx) {
 
 // ---------------------------------------------------------------- Stage 4: rumah sakit
 
+/** Tinggi plafon; bos stage ini harus muat berdiri di bawahnya. */
+const RS_CEILING = 4.7;
+
 function rs(c: Ctx) {
-  const H = 3.5, W = c.path.half;
+  const H = RS_CEILING, W = c.path.half;
   ground(c, 0x203038, PAT.none, 0xcfe4de, PAT.tile, W);
   for (const g of c.path.segs) {
     c.n.reset().move(g.x + (g.dx * g.len) / 2, H + 0.05, g.z + (g.dz * g.len) / 2).ry(Math.atan2(g.dx, g.dz));
@@ -531,7 +534,7 @@ function rs(c: Ctx) {
   for (const g of c.path.segs)
     for (let s = 1; s < g.len + 2; s += 6) {
       const x = g.x + g.dx * s, z = g.z + g.dz * s;
-      const base = c3(0xe0fff4, 1.7), light = { pos: [x, H - 0.5, z] as Vec3, color: base, radius: 8.5 };
+      const base = c3(0xe0fff4, 1.7), light = { pos: [x, H - 0.5, z] as Vec3, color: base, radius: 9.6 };
       c.lights.push(light);
       panels.push({ x, z, ry: Math.atan2(g.dx, g.dz), light, base, flick: c.rnd() < 0.35 ? 3 + c.rnd() * 9 : 0 });
     }
@@ -638,7 +641,7 @@ export function buildWorld(r: Renderer, stage: StageDef, env: Env = stage.env): 
     path: c.path,
     atmos: ATMOS[env],
     lights: c.lights,
-    ceiling: env === 'rs' ? 3.2 : 8,
+    ceiling: env === 'rs' ? RS_CEILING - 0.3 : 8,
     draw: (p, t) => {
       for (const d of c.dyn) d(p, t);
     },
