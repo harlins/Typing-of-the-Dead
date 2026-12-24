@@ -205,9 +205,13 @@ summary { cursor: pointer; padding: 6px 0; }
 /* ---------- papan ketik layar sentuh ---------- */
 .keys { position: absolute; inset: auto 0 0; padding: 8px 4px var(--low); background: #1a0e30; display: grid; gap: 6px; }
 .keys div { display: flex; justify-content: center; gap: 4px; }
-.keys button { flex: 0 1 60px; height: var(--key); padding: 0; border: 0; border-radius: 8px; background: var(--edge); font: 400 24px var(--show); touch-action: manipulation; }
+.keys button { flex: 0 1 clamp(60px, 7vw, 84px); height: var(--key); padding: 0; border: 0; border-radius: 8px; background: var(--edge); font: 400 24px var(--show); touch-action: manipulation; }
 .keys button:active { background: var(--cream); color: var(--ink); }
 .keys .enter { background: var(--slime); color: var(--ink); }
+.upright { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; background: var(--night); }
+.upright i { width: 34px; height: 58px; border: 4px solid var(--slime); border-radius: 8px; animation: upright 2.4s ease-in-out infinite; }
+.upright button { min-height: 44px; padding: 6px 20px; border: 0; border-radius: 11px; background: var(--edge); }
+@keyframes upright { 0%, 20% { transform: rotate(90deg); } 55%, 100% { transform: none; } }
 .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .acts button { min-height: 44px; padding: 6px 18px; border: 2.5px solid var(--ink); border-radius: 11px; background: transparent; color: var(--ink); touch-action: manipulation; }
 .acts .next { background: var(--slime); }
@@ -243,7 +247,7 @@ summary { cursor: pointer; padding: 6px 0; }
   .of { margin-top: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .caps span, .tag.danger .word, .life, .banner h2 { animation: none !important; }
+  .upright i, .caps span, .tag.danger .word, .life, .banner h2 { animation: none !important; }
 }
 @media (max-height: 480px) {
   .touch { --low: 10px; }

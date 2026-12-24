@@ -105,6 +105,29 @@ export class Hud {
     });
     this.root.append(pad);
     document.body.classList.add('touch');
+    this.askUpright();
+  }
+
+  /** Ponsel mendatar terlalu pendek untuk gambar dan papan ketik sekaligus. Tablet tidak terpengaruh. */
+  private askUpright() {
+    const o = screen.orientation;
+    if (!o || Math.min(screen.width, screen.height) >= 540) return;
+    const stay = el('button', '', 'Tetap mendatar');
+    stay.type = 'button';
+    const box = el('div', 'upright', el('i'), el('h2', '', 'Putar ponselmu'), el('p', '', 'Game ini lebih nyaman dimainkan dengan ponsel tegak.'), stay);
+    box.setAttribute('role', 'alertdialog');
+    let accepted = false;
+    const check = () => {
+      box.hidden = accepted || !o.type.startsWith('landscape');
+      if (!box.hidden) this.onPause();
+    };
+    stay.addEventListener('click', () => {
+      accepted = true;
+      check();
+    });
+    o.addEventListener('change', check);
+    this.root.append(box);
+    box.hidden = !o.type.startsWith('landscape');
   }
 
   show(on: boolean) {
