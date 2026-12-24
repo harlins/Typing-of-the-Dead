@@ -18,6 +18,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Rentang 24 jam terakhir di dashboard, dengan grafik per jam.
 - Leaderboard di layar menu, dan papan skor terpisah untuk Mudah, Normal, dan Sulit.
 - `Dockerfile` dan `compose.yaml` untuk menjalankan server skor sebagai container.
+- Tombol LANJUTKAN: permainan yang terputus bisa diteruskan dari stage terakhir tanpa kehilangan skor.
 
 ### Changed
 - `GET /totd/api/stats`: `leaderboard` diganti `leaderboards`, satu daftar per tingkat kesulitan.

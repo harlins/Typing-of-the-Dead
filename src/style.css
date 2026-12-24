@@ -243,8 +243,8 @@ summary { cursor: pointer; padding: 6px 0; }
 }
 @media (max-height: 760px) and (min-width: 721px) {
   .home .panel { gap: 10px; }
-  .home nav { gap: 7px; }
-  .home nav button { min-height: 42px; }
+  .home nav { gap: 6px; }
+  .home nav button { min-height: 38px; padding-block: 4px; }
   .dead { font-size: 92px; }
   .of { margin-top: 15px; }
 }
