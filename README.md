@@ -72,6 +72,9 @@ Menu awal punya tombol **PASANG**. Di Chrome dan Edge tombol ini membuka dialog 
 tampil petunjuk manual (iOS: Safari → Bagikan → Tambah ke Layar Utama). Tombolnya hilang setelah terpasang.
 Setelah dibuka sekali, game bisa dimainkan tanpa internet.
 
+Di iPhone dan iPad (iOS 17 ke atas) suara game tetap keluar walau ponsel dalam mode senyap; matikan lewat menu **SENYAP**.
+Musik dari aplikasi lain bisa ikut berhenti saat game bersuara.
+
 Cara kerja update, tanpa perlu tindakan pemain:
 
 1. Setiap build punya nomor sendiri (sidik jari isi `dist/`), tertulis di `index.html` dan `sw.js`.

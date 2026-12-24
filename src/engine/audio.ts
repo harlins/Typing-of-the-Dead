@@ -35,14 +35,18 @@ export class AudioEngine {
   private track: Track | null = null;
   private step = 0;
   private nextAt = 0;
+  /** Sengaja dihentikan selama jeda; ketukan tidak boleh menyalakannya lagi. */
+  private held = false;
   muted = false;
 
   /** Harus dipanggil dari gestur pengguna (kebijakan autoplay browser). */
   unlock() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+      // Selain 'suspended', iOS punya 'interrupted' setelah telepon masuk atau pindah aplikasi.
+      if (this.ctx.state !== 'running' && !this.held) this.wake();
       return;
     }
+    this.session();
     try {
       this.ctx = new AudioContext();
     } catch {
@@ -61,13 +65,31 @@ export class AudioEngine {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.nextAt = c.currentTime + 0.1;
     setInterval(() => this.schedule(), 60);
+    this.wake();
+  }
+
+  /** Safari lama baru membuka suara kalau ada yang diputar di dalam gestur, jadi putar satu sampel hening. */
+  private wake() {
+    const c = this.ctx!, s = c.createBufferSource();
+    s.buffer = c.createBuffer(1, 1, c.sampleRate);
+    s.connect(c.destination);
+    s.start();
+    void c.resume().catch(() => {});
+  }
+
+  /** Di iOS, Web Audio ikut bisu oleh mode senyap ponsel kecuali sesinya 'playback'. */
+  private session() {
+    const s = (navigator as { audioSession?: { type: string } }).audioSession;
+    if (s) s.type = this.muted ? 'ambient' : 'playback';
   }
 
   setMuted(m: boolean) {
     this.muted = m;
+    this.session();
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.03);
   }
   suspend(on: boolean) {
+    this.held = on;
     if (this.ctx) void (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
   }
 
