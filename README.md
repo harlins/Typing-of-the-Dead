@@ -40,7 +40,14 @@ Di HP dan tablet muncul keyboard di layar, lengkap dengan Enter; dialog punya to
 - **P3K** (label hijau) menambah 35 nyawa. **Tabung gas** (oranye) meledakkan zombie di sekitarnya.
   **Barrel oli** (biru) tumpah dan melambatkan zombie.
 - **Bos** besar dan lambat. Satu kata sama dengan satu nyawa bos; ledakan juga mengurangi satu nyawa.
-- Tingkat kesulitan (Mudah, Normal, Sulit) terutama mengubah panjang kata, lalu kecepatan zombie.
+- Kata zombie, benda, dan frasa bos diacak setiap permainan. Kata yang baru muncul disisihkan dulu, juga setelah halaman
+  dimuat ulang.
+- Tingkat kesulitan mengubah panjang kata dan frasa bos, kecepatan zombie, jumlah zombie sekaligus, kerusakan, dan kredit:
+
+  | | Mudah | Normal | Sulit |
+  |---|---|---|---|
+  | Huruf per kata, stage 1 → 5 | 3–4 → 6–10 | 4–5 → 7–11 | 6–7 → 9–13 |
+  | Kecepatan zombie | 0,7× | 1× | 1,6× |
 
 ## Analitik mengetik
 
