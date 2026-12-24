@@ -21,6 +21,8 @@ interface Save {
   client: string;
   /** Event statistik yang belum terkirim. */
   events: GameEvent[];
+  /** Kata yang baru muncul, supaya permainan berikutnya memakai kata lain. */
+  recentWords: string[];
   /** Sudah dipasang sebagai aplikasi dari browser ini. */
   installed: boolean;
 }
@@ -28,7 +30,7 @@ interface Save {
 const KEY = 'typing-of-the-dead/v1';
 const MAX_SESSIONS = 300;
 
-const blank = (): Save => ({ player: '', difficulty: 1, muted: false, unlocked: 0, profiles: {}, scores: [], pending: [], client: '', events: [], installed: false });
+const blank = (): Save => ({ player: '', difficulty: 1, muted: false, unlocked: 0, profiles: {}, scores: [], pending: [], client: '', events: [], recentWords: [], installed: false });
 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 

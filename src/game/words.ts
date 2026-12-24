@@ -35,13 +35,23 @@ LABORATORIUM LEMBURAN LINGKARAN LOKOMOTIF MAHASISWA MAJALAH MATEMATIKA MENYANYI 
 PANGERAN PANTANG PENDEKAR PENGUMUMAN PENJELAJAH PERANGKO PERCOBAAN PERPUSTAKAAN PERTANDINGAN PETUALANG PETUALANGAN PROKLAMASI PURNAMA REKREASI REVOLUSI RINTANGAN
 SANDIWARA SATELIT SEMANGAT SEPAKBOLA SERDADU SINETRON SKATEBOARD SPAGETI STRATEGI SUPERMARKET TANTANGAN TEKNOLOGI TELESKOP TEMPURUNG TERBANG TERJEMAHAN TIMBANGAN TRANSPORTASI TRENGGILING
 UNIVERSITAS WALIKOTA WIRASWASTA KEBAHAGIAAN KEBIJAKSANAAN PENGETAHUAN PERSAHABATAN PERTUNJUKAN PEMBANGUNAN PENYELAMATAN KEMERDEKAAN PELABUHAN BENDAHARA PENJAHITAN KEPERCAYAAN KEBERSIHAN KEUNTUNGAN PENGALAMAN PENDIDIKAN PERMAINAN PERMINTAAN PENGACARA PERUSAHAAN PERATURAN KEKUATAN KESEMPATAN KEBUDAYAAN PEMERINTAH KETERANGAN PENDENGAR PENGHARGAAN SEMBARANGAN BERSEPEDA KECEPATAN KETINGGIAN PEMANDANGAN PERTEMANAN PENGINAPAN PERSIAPAN KEAJAIBAN KESELAMATAN PERJALANAN
+KEBERUNTUNGAN PEMBERITAHUAN KEBERANGKATAN PENERBANGAN PERLOMBAAN PERKAMPUNGAN PEGUNUNGAN PERTOLONGAN PENDAFTARAN PEMBELAJARAN KETERAMPILAN PENGUNJUNG
+PERSEMBAHAN PEMENANG KEHUJANAN KETIDURAN KESIANGAN KEDINGINAN KELAPARAN KETAKUTAN KEHILANGAN KERINDUAN KESEDIHAN KEGEMBIRAAN KEINGINAN KEKHAWATIRAN
+PERCAKAPAN PERDEBATAN PERTANYAAN PERHITUNGAN PERKENALAN PERKEMBANGAN PERTUMBUHAN PERLINDUNGAN PERBENDAHARAAN PEMBERANGKATAN PENYEBERANGAN PENYEMBUHAN
+KEWARGANEGARAAN KESEIMBANGAN KESEDERHANAAN KETERLAMBATAN KETENANGAN KEDISIPLINAN KEMAMPUAN PERTANGGUNGAN MENYEBERANG MENYEDIHKAN MENAKUTKAN MENYENANGKAN MENGEJUTKAN
 `;
 
 /** Kata pada kotak P3K, makin panjang di stage akhir. */
-export const KIT_WORDS = [['OBAT', 'SEHAT'], ['PERBAN', 'PLESTER'], ['VITAMIN', 'JAMU KUAT'], ['ANTISEPTIK', 'OBAT MERAH'], ['PERTOLONGAN', 'SEHAT WALAFIAT']];
+export const KIT_WORDS = [
+  ['OBAT', 'SEHAT', 'PULIH', 'SEGAR', 'BUGAR'],
+  ['PERBAN', 'PLESTER', 'SEMBUH', 'KAPAS', 'BALSEM'],
+  ['VITAMIN', 'JAMU KUAT', 'PENAWAR', 'MINYAK ANGIN', 'KOTAK OBAT'],
+  ['ANTISEPTIK', 'OBAT MERAH', 'KAIN KASA', 'SUPLEMEN', 'PENYEMBUH'],
+  ['PERTOLONGAN', 'SEHAT WALAFIAT', 'TAMBAH NYAWA', 'PEMULIHAN', 'SEGAR BUGAR'],
+];
 
-export const GAS_WORDS = ['GAS', 'TABUNG', 'LEDAKAN', 'MELEDAK', 'ELPIJI'];
-export const OIL_WORDS = ['OLI', 'LICIN', 'MINYAK', 'TUMPAH', 'PELUMAS'];
+export const GAS_WORDS = ['GAS', 'TABUNG', 'LEDAKAN', 'MELEDAK', 'ELPIJI', 'API', 'BAKAR', 'PERCIKAN', 'KOMPOR', 'DUAR'];
+export const OIL_WORDS = ['OLI', 'LICIN', 'MINYAK', 'TUMPAH', 'PELUMAS', 'BARREL', 'TERPELESET', 'GENANGAN', 'SOLAR', 'DRUM'];
 
 /** Kosakata khas tiap stage supaya kata terasa nyambung dengan lingkungannya. */
 const THEMES: string[] = [
@@ -65,33 +75,38 @@ export interface PickOptions {
   active: readonly string[];
   /** Peluang memilih kata yang awalannya sama dengan kata aktif (APEL / APUNG). */
   shareChance?: number;
+  /** Wajib berpasangan: dua huruf awalnya sama dengan kata aktif, atau, kalau arena kosong, dengan kata lain yang bisa menyusul. */
+  twin?: boolean;
   /** Huruf pertama yang dihindari, mis. yang sedang diketik pemain. */
   avoidFirst?: string;
   /** Huruf yang masih lemah; kata yang memuatnya lebih sering muncul. */
   weak?: string;
 }
 
-const RECENT_LIMIT = 60;
+/** Kira-kira sebanyak kata di beberapa stage. */
+const RECENT_LIMIT = 200;
 
 export class WordPicker {
-  private recent: string[] = [];
-  constructor(private rnd: () => number = Math.random) {}
+  /** `recent`: kata yang sudah muncul, dari yang terlama. Diubah di tempat, jadi bisa disimpan antar permainan. */
+  constructor(private rnd: () => number = Math.random, private recent: string[] = []) {}
 
   pick(o: PickOptions): string {
     const okPrefix = (w: string) => !o.active.some((a) => a.startsWith(w) || w.startsWith(a));
     const theme = THEME_WORDS[o.stage] ?? [];
     const all = [...WORDS, ...theme];
-    const find = (min: number, max: number, recent: boolean) =>
-      all.filter(
-        (w) => w.length >= min && w.length <= max && okPrefix(w) && w[0] !== o.avoidFirst && (recent || !this.recent.includes(w)),
-      );
+    const find = (min: number, max: number) => all.filter((w) => w.length >= min && w.length <= max && okPrefix(w) && w[0] !== o.avoidFirst);
 
-    let pool = find(o.min, o.max, false);
-    if (pool.length === 0) pool = find(o.min, o.max, true);
+    let pool = this.fresh(find(o.min, o.max));
     // Jaring pengaman: longgarkan panjang kata sebelum menyerah.
-    if (pool.length === 0) pool = find(Math.max(3, o.min - 2), o.max + 3, true);
+    if (pool.length === 0) pool = this.fresh(find(Math.max(3, o.min - 2), o.max + 3));
     if (pool.length === 0) pool = WORDS.filter(okPrefix);
 
+    if (o.twin) {
+      const every = find(o.min, o.max), heads = o.active.length > 0 ? o.active : every;
+      const pairs = (w: string) => heads.some((h) => h.slice(0, 2) === w.slice(0, 2) && !h.startsWith(w) && !w.startsWith(h));
+      const unseen = pool.filter(pairs), twins = unseen.length > 0 ? unseen : every.filter(pairs);
+      if (twins.length > 0) return this.remember(twins[Math.floor(this.rnd() * twins.length)]);
+    }
     if (this.rnd() < (o.shareChance ?? 0)) {
       for (const n of [2, 1]) {
         const heads = o.active.filter((a) => a.length > n + 1).map((a) => a.slice(0, n));
@@ -121,8 +136,15 @@ export class WordPicker {
   from(list: readonly string[], active: readonly string[], avoidFirst?: string): string {
     const ok = list.filter((w) => !active.some((a) => a.startsWith(toKeys(w)) || toKeys(w).startsWith(a)));
     const best = ok.filter((w) => w[0] !== avoidFirst);
-    const pool = best.length > 0 ? best : ok;
-    return pool.length > 0 ? pool[Math.floor(this.rnd() * pool.length)] : this.pick({ min: 4, max: 7, stage: -1, active, avoidFirst });
+    const pool = this.fresh(best.length > 0 ? best : ok);
+    return pool.length > 0 ? this.remember(pool[Math.floor(this.rnd() * pool.length)]) : this.pick({ min: 4, max: 7, stage: -1, active, avoidFirst });
+  }
+
+  /** Sisihkan kata yang baru muncul. Kalau yang tersisa terlalu sedikit untuk terasa acak, pakai separuh yang paling lama tidak muncul. */
+  private fresh(pool: string[]): string[] {
+    const unseen = pool.filter((w) => !this.recent.includes(w)), half = Math.ceil(pool.length / 2);
+    if (unseen.length >= Math.min(12, half)) return unseen;
+    return pool.sort((a, b) => this.recent.lastIndexOf(a) - this.recent.lastIndexOf(b)).slice(0, half);
   }
 
   private remember(w: string): string {

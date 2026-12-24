@@ -13,3 +13,5 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dashboard statistik di `/totd`: jumlah permainan, leaderboard, analisis per level, perangkat, dan pemasangan PWA.
 - PWA: tombol PASANG di menu awal, main offline, dan update otomatis di antara level tanpa kehilangan permainan.
 - Workflow deploy ke GitHub Pages serta contoh konfigurasi nginx dan systemd.
+- Kata dan frasa bos diacak setiap permainan, tanpa mengulang kata yang baru muncul.
+- Tingkat kesulitan lebih terasa: kata lebih panjang di Normal dan Sulit, zombie lebih cepat di Sulit dan lebih lambat di Mudah.

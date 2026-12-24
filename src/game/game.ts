@@ -8,7 +8,7 @@ import { DIFFICULTY, boardView, resultView, statsView } from '../ui/stats-view';
 import { type Arena, type Debris, Medkit, Missile, Prop, Puddle, type Target, TRAITS, Zombie } from './entities';
 import { LOOKS, type LookName, drawHuman, drawLaptopFP, drawZombie, restPose } from './models';
 import { type ScoreEntry, flushScores, loadBoard, submitScore } from './scores';
-import { type Encounter, type PropSpawn, STAGES, type Spawn } from './stages';
+import { type Encounter, LEVEL, type PropSpawn, STAGES, type Spawn, bossPhrases, wordLength } from './stages';
 import { TypingRecorder, weakLetters } from './stats';
 import { type Checkpoint, keepCheckpoint, newId, persist, profile, recordSession, save, takeCheckpoint } from './storage';
 import { BOSS_QUOTES, CHAPTERS, ENDING, type Line, NAMES, type Speaker } from './story';
@@ -19,11 +19,6 @@ import { type World, buildWorld } from './world';
 
 const EYE = 1.62;
 const FOV = 0.88;
-const LEVEL = [
-  { speed: 0.75, letters: -1, damage: 0.55, active: 3, credits: 4 },
-  { speed: 1, letters: 0, damage: 1, active: 5, credits: 3 },
-  { speed: 1.45, letters: 2, damage: 1.25, active: 7, credits: 2 },
-];
 
 class Aborted extends Error {}
 
@@ -61,7 +56,7 @@ export class Game implements Arena {
   private bullets: Bullet[] = [];
   private flashes: { light: PointLight; life: number; max: number; c: Vec3 }[] = [];
   private typing = new TypingEngine<Target>();
-  private words = new WordPicker();
+  private words = new WordPicker(Math.random, save.recentWords);
   private rec = new TypingRecorder();
   private weak = '';
   private attacker: Zombie | null = null;
@@ -466,23 +461,20 @@ export class Game implements Arena {
     if (t instanceof Zombie) this.zombies.push(t);
   }
 
-  private newWord(kind: LookName): string {
-    const def = STAGES[this.stage], lv = LEVEL[save.difficulty], tr = TRAITS[kind];
-    const min = Math.max(3, def.letters[0] + lv.letters + tr.letters[0]), max = Math.max(min + 1, def.letters[1] + lv.letters + tr.letters[1]);
-    return this.words.pick({ min, max, stage: this.stage, active: this.activeKeys(), shareChance: 0.35, avoidFirst: this.typing.buffer[0], weak: this.weak });
+  private newWord(kind: LookName, twin = false): string {
+    return this.words.pick({ ...wordLength(this.stage, save.difficulty, TRAITS[kind].letters), stage: this.stage, active: this.activeKeys(), shareChance: 0.35, twin, avoidFirst: this.typing.buffer[0], weak: this.weak });
   }
 
   private spawn(s: Spawn) {
     const z = new Zombie(s.kind, s.how, s.x, s.z, this);
-    const w = s.word && !this.activeKeys().some((k) => k.startsWith(s.word!) || s.word!.startsWith(k)) ? s.word : this.newWord(s.kind);
-    z.setWord(w);
+    z.setWord(this.newWord(s.kind, s.twin));
     this.add(z);
   }
 
   private placeProps(list: PropSpawn[]) {
     this.scenery = [];
     for (const p of list) {
-      const prop = new Prop(p, this.words.from(p.type === 'gas' ? GAS_WORDS : OIL_WORDS, this.activeKeys()));
+      const prop = new Prop(p, this.words.from(p.type === 'gas' ? GAS_WORDS : OIL_WORDS, this.activeKeys()), this);
       this.add(prop);
       this.scenery.push(prop);
     }
@@ -534,7 +526,7 @@ export class Game implements Arena {
     this.hud.title(NAMES[b.kind]!, BOSS_QUOTES[b.kind], 'bossname');
     if (b.kind === 'bosParkir') this.audio.whistle();
     this.shake(0.2);
-    const boss = new Zombie(b.kind, 'drop', 0, 15, this, b.phrases, b.throwEvery);
+    const boss = new Zombie(b.kind, 'drop', 0, 15, this, bossPhrases(b, save.difficulty), b.throwEvery);
     this.add(boss);
     this.fighting = true;
     await this.wait(2.6);
@@ -563,6 +555,7 @@ export class Game implements Arena {
 
   private async endFight() {
     this.fighting = false;
+    persist(); // termasuk kata yang baru muncul
     this.rec.idle();
     this.clearArena();
     await this.wait(0.5);
@@ -799,7 +792,8 @@ export class Game implements Arena {
     // Saat jatuh, dunia melambat supaya momennya terasa.
     const gdt = this.down ? dt * 0.12 : dt;
     this.attackRest -= gdt;
-    for (const t of this.targets) t.update(gdt, this);
+    // Prop tetap berjalan setelah arena dibersihkan, supaya ledakan atau barrel yang sedang jatuh tuntas.
+    for (const t of new Set<Target>([...this.targets, ...this.scenery])) t.update(gdt, this);
     for (const t of this.targets) if (t.gone) this.typing.remove(t);
     this.targets = this.targets.filter((t) => !t.gone);
     this.zombies = this.zombies.filter((z) => !z.gone);
@@ -887,7 +881,7 @@ export class Game implements Arena {
     if (this.view === 'play') {
       for (const p of this.puddles) p.draw(r.penFx);
       for (const q of this.targets) if (!(q instanceof Prop)) q.draw(pen, this);
-      for (const p of this.scenery) p.draw(pen, this);
+      for (const p of this.scenery) p.draw(pen);
       for (const d of this.debris) d.draw(pen);
       this.drawLaptop(cam);
     } else this.drawScene();
