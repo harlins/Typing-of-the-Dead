@@ -110,6 +110,23 @@ VITE_SCORE_API= npm run build                           # build tanpa server
 `ALLOWED_ORIGINS` berisi origin situs game saja, tanpa path. Tanpa itu browser memblokir kiriman dari game.
 Server tidak butuh `npm install`; cukup Node 24 dan folder `server/`. Contoh nginx dan systemd ada di `deploy/`.
 
+### Menjalankan server dengan Docker
+
+Buat `.env` di folder repo (tidak ikut ke git), lalu nyalakan:
+
+```bash
+cat > .env <<'EOF'
+BIND_IP=127.0.0.1                            # IP LAN mesin ini kalau nginx ada di mesin lain
+ALLOWED_ORIGINS=https://harlins.github.io
+GAME_URL=https://harlins.github.io/Typing-of-the-Dead/
+EOF
+mkdir -p server/data                         # pemiliknya harus UID 1000, atau isi DATA_UID dan DATA_GID
+docker compose up -d --build                 # ulangi perintah ini setiap kode server/ berubah
+docker compose logs -f                       # lihat log
+```
+
+Database tetap di `server/data/` di luar container. Container menyala lagi sendiri setelah crash atau mesin di-restart.
+
 Yang dikirim game: awal permainan, hasil tiap level (tamat, gugur, atau keluar, dengan WPM, akurasi, dan lama main), jenis
 perangkat, dan pemasangan. Perangkat dikenali dari ID acak; nama pemain hanya ikut di papan skor. Skor dan statistik yang
 gagal terkirim disimpan di browser dan dicoba lagi saat kembali online.

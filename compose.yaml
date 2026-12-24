@@ -1,0 +1,25 @@
+# Jalankan: docker compose up -d --build
+# Isi BIND_IP, ALLOWED_ORIGINS, dan GAME_URL di berkas .env (lihat README).
+name: totd
+services:
+  server:
+    build: .
+    image: totd-server
+    init: true
+    restart: unless-stopped
+    # Pemilik server/data di mesin ini; ganti lewat .env kalau bukan 1000.
+    user: "${DATA_UID:-1000}:${DATA_GID:-1000}"
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${BIND_PORT:-8787}:8787"
+    environment:
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?isi ALLOWED_ORIGINS di .env}
+      GAME_URL: ${GAME_URL:-}
+      BASE_PATH: ${BASE_PATH:-/totd}
+    volumes:
+      - ${DATA_DIR:-./server/data}:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      options: { max-size: 10m, max-file: "3" }
