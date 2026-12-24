@@ -14,6 +14,8 @@ export interface Score {
   accuracy: number;
   index: number;
   at: number;
+  /** Versi rumus skor. 1 = game lama; dikonversi ke 2 oleh upgradeScores(). */
+  v?: number;
 }
 
 export const PLATFORMS = ['android', 'ios', 'web'] as const;
@@ -24,6 +26,10 @@ const MAX_EVENTS = 50;
 const WIB = 7 * 3_600_000;
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
+
+/** Bonus akhir stage di game lama dan sekarang; yang baru sama dengan stageBonus di src/game/stats.ts. */
+const oldBonus = (s: { wpm: number; accuracy: number }) => Math.round(s.accuracy * 1000 + s.wpm * 10);
+export const stageBonus = (s: { wpm: number; accuracy: number }) => Math.round(s.accuracy * 1000 + s.wpm * s.accuracy * 50);
 
 type Row = Record<string, unknown>;
 const isRow = (v: unknown): v is Row => typeof v === 'object' && v !== null;
@@ -43,7 +49,7 @@ export function parseScore(o: unknown, now = Date.now()): Score | null {
   const wpm = num(o, 'wpm', 0, 300, false), accuracy = num(o, 'accuracy', 0, 1, false), index = num(o, 'index', 0, 100);
   const at = num(o, 'at', 1_600_000_000_000, now + DAY);
   if (score === null || stage === null || difficulty === null || wpm === null || accuracy === null || index === null || at === null) return null;
-  return { id: o.id, name, score, stage, difficulty, wpm, accuracy, index, at };
+  return { id: o.id, name, score, stage, difficulty, wpm, accuracy, index, at, v: o.v === 2 ? 2 : 1 };
 }
 
 export interface StageStat {
@@ -98,6 +104,9 @@ export class Store {
         revives INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (run, stage));
       CREATE INDEX IF NOT EXISTS stages_at ON stages (at);
       CREATE TABLE IF NOT EXISTS installs (client TEXT PRIMARY KEY, platform TEXT NOT NULL, at INTEGER NOT NULL);`);
+    const columns = this.db.prepare('PRAGMA table_info(scores)').all() as { name: string }[];
+    if (!columns.some((c) => c.name === 'v')) this.db.exec('ALTER TABLE scores ADD COLUMN v INTEGER NOT NULL DEFAULT 1');
+    this.upgradeScores();
   }
 
   close() {
@@ -106,7 +115,29 @@ export class Store {
 
   /** OR IGNORE: kiriman ulang dari browser yang sempat offline tidak dobel. */
   addScore(s: Score) {
-    this.db.prepare('INSERT OR IGNORE INTO scores VALUES (?,?,?,?,?,?,?,?,?)').run(s.id, s.name, s.score, s.stage, s.difficulty, s.wpm, s.accuracy, s.index, s.at);
+    this.db.prepare('INSERT OR IGNORE INTO scores (id, name, score, stage, difficulty, wpm, accuracy, idx, at, v) VALUES (?,?,?,?,?,?,?,?,?,?)').run(s.id, s.name, s.score, s.stage, s.difficulty, s.wpm, s.accuracy, s.index, s.at, s.v ?? 1);
+    this.upgradeScores();
+  }
+
+  /**
+   * Hitung ulang skor dari game lama dengan rumus sekarang. Skor lama memuat WPM dan akurasi stage terakhirnya,
+   * jadi permainannya bisa dikenali dari hasil per stage. Yang tidak ketemu, atau datanya bolong, dibiarkan.
+   */
+  private upgradeScores() {
+    const old = this.db.prepare('SELECT id, score, stage, difficulty, wpm, accuracy, at FROM scores WHERE v = 1').all() as unknown as Score[];
+    for (const s of old) {
+      const last = Math.min(s.stage, STAGE_COUNT);
+      const runs = this.db.prepare(`SELECT s.run, r.stage AS first FROM stages s JOIN runs r ON r.id = s.run
+        WHERE s.stage = ? AND s.outcome = ? AND s.difficulty = ? AND abs(s.accuracy - ?) < 1e-9 AND abs(s.wpm - ?) < 0.051 AND s.at BETWEEN ? AND ?`)
+        .all(last, s.stage > STAGE_COUNT ? 'clear' : 'dead', s.difficulty, s.accuracy, s.wpm, s.at - HOUR, s.at + 60_000) as { run: string; first: number }[];
+      if (runs.length !== 1) continue;
+      const played = this.db.prepare('SELECT stage, outcome, wpm, accuracy FROM stages WHERE run = ? ORDER BY stage').all(runs[0].run) as { stage: number; outcome: string; wpm: number; accuracy: number }[];
+      const complete = played.length === last - runs[0].first + 1 && played.every((p) => p.stage === last || p.outcome === 'clear');
+      if (!complete) continue;
+      const gain = played.filter((p) => p.outcome === 'clear').reduce((n, p) => n + stageBonus(p) - oldBonus(p), 0);
+      const mean = (k: 'wpm' | 'accuracy') => played.reduce((n, p) => n + p[k], 0) / played.length;
+      this.db.prepare('UPDATE scores SET score = ?, wpm = ?, accuracy = ?, v = 2 WHERE id = ?').run(s.score + gain, Math.round(mean('wpm') * 10) / 10, mean('accuracy'), s.id);
+    }
   }
 
   /** `difficulty` null = semua tingkat. */
@@ -131,6 +162,7 @@ export class Store {
       this.db.exec('ROLLBACK');
       throw err;
     }
+    this.upgradeScores(); // hasil stage bisa tiba setelah skornya
     return saved;
   }
 

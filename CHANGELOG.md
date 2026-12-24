@@ -21,3 +21,5 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - `GET /totd/api/stats`: `leaderboard` diganti `leaderboards`, satu daftar per tingkat kesulitan.
 - Benda lemparan bisa ditangkis di tengah mengetik kata, tanpa kehilangan progres kata itu. Hurufnya langka dan tampil sebagai tombol keyboard.
+- Bonus kecepatan per stage naik menjadi WPM × akurasi × 50. Server menghitung ulang skor lama secara otomatis kalau hasil per stage-nya tersimpan.
+- WPM, akurasi, dan indeks di papan skor kini rata-rata semua stage, bukan stage terakhir.

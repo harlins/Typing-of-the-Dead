@@ -3,7 +3,8 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGameServer } from '../server/server';
-import { Store } from '../server/store';
+import { Store, stageBonus } from '../server/store';
+import { stageBonus as gameBonus } from '../src/game/stats';
 import { platformOf } from '../src/game/telemetry';
 
 const entry = (o = {}) => ({ id: 'abcdef12-0', name: 'raka', score: 1200, stage: 2, difficulty: 1, wpm: 42.5, accuracy: 0.95, index: 55, at: 1_760_000_000_000, ...o });
@@ -127,6 +128,24 @@ describe('statistik', () => {
     expect(p).toHaveLength(24);
     expect([p[0], p[22], p[23]]).toEqual([{ key: '2026-12-23T11', runs: 1 }, { key: '2026-12-24T09', runs: 0 }, { key: '2026-12-24T10', runs: 2 }]);
     expect(r.totals).toMatchObject({ runs: 3, seconds: 0 });
+  });
+  it('skor dari game lama dihitung ulang dengan bonus kecepatan baru', () => {
+    const s = new Store(':memory:');
+    const old = (id: string, o = {}) => ({ id, name: 'RAKA', score: 5000, stage: 2, difficulty: 1, wpm: 60.1, accuracy: 0.95, index: 50, at: now, ...o });
+    // Skornya bisa tiba lebih dulu daripada hasil stage-nya.
+    s.addScore(old('skor-lama-1'));
+    s.addScore(old('skor-tanpa-data', { accuracy: 0.5 }));
+    s.addScore(old('skor-baru-1', { v: 2 }));
+    expect(s.topScores(9).map((e) => e.score)).toEqual([5000, 5000, 5000]);
+    send(s, 'client-aa', 'web', play('run-aaaa1'), stage('run-aaaa1', 1, 'clear', now, { wpm: 40, accuracy: 0.9 }), stage('run-aaaa1', 2, 'dead', now, { wpm: 60.12, accuracy: 0.95 }));
+    const get = (id: string) => s.topScores(9).find((e) => e.id === id)!;
+    // Hanya stage yang tamat yang dapat bonus: 900 + 40*10 menjadi 900 + 40*0.9*50.
+    expect(get('skor-lama-1')).toMatchObject({ score: 5000 + 1400, wpm: 50.1 });
+    expect(get('skor-lama-1').accuracy).toBeCloseTo(0.925);
+    expect([get('skor-tanpa-data').score, get('skor-baru-1').score]).toEqual([5000, 5000]);
+    send(s, 'client-aa', 'web', { type: 'install', at: now });
+    expect(get('skor-lama-1').score).toBe(6400);
+    for (const m of [{ wpm: 53.3, accuracy: 0.917 }, { wpm: 82, accuracy: 0.96 }]) expect(stageBonus(m)).toBe(gameBonus(m));
   });
   it('mengenali perangkat, termasuk iPad yang mengaku Mac', () => {
     const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15';

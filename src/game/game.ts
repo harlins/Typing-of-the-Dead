@@ -9,8 +9,8 @@ import { type Arena, type Debris, Medkit, Missile, Prop, Puddle, type Target, TR
 import { LOOKS, type LookName, drawHuman, drawLaptopFP, drawZombie, restPose } from './models';
 import { type Board, type ScoreEntry, flushScores, loadBoard, submitScore } from './scores';
 import { type Encounter, LEVEL, type PropSpawn, STAGES, type Spawn, bossPhrases, wordLength } from './stages';
-import { TypingRecorder, weakLetters } from './stats';
-import { type Checkpoint, keepCheckpoint, newId, persist, profile, recordSession, save, takeCheckpoint } from './storage';
+import { TypingRecorder, stageBonus, weakLetters } from './stats';
+import { type Checkpoint, type Typed, keepCheckpoint, newId, persist, profile, recordSession, save, takeCheckpoint } from './storage';
 import { BOSS_QUOTES, CHAPTERS, ENDING, type Line, NAMES, type Speaker } from './story';
 import { flushEvents, track } from './telemetry';
 import { TypingEngine } from './typing';
@@ -59,6 +59,8 @@ export class Game implements Arena {
   private words = new WordPicker(Math.random, save.recentWords);
   private rec = new TypingRecorder();
   private weak = '';
+  /** Angka ketikan tiap stage di permainan ini, untuk rata-rata di papan skor. */
+  private typed: Typed[] = [];
   /** Leaderboard terakhir per tingkat, supaya menu tidak berkedip saat dibuka lagi. */
   private boards = new Map<number, Board>();
   private attacker: Zombie | null = null;
@@ -259,6 +261,7 @@ export class Game implements Arena {
     this.score = this.combo = 0;
     this.hp = 100;
     this.credits = lv.credits;
+    this.typed = back?.typed ?? [];
     this.runId = newId();
     if (back) {
       this.runId = back.run;
@@ -271,7 +274,7 @@ export class Game implements Arena {
     for (let i = from; i < STAGES.length; i++) {
       // Yang baru saja dimuat ulang tidak dimuat ulang lagi, supaya tidak pernah berputar-putar.
       const resumed = back !== null && i === from;
-      if (updateReady() && !resumed && keepCheckpoint({ stage: i, run: this.runId, score: this.score, hp: this.hp, combo: this.combo, credits: this.credits })) await this.updateNow();
+      if (updateReady() && !resumed && keepCheckpoint({ stage: i, run: this.runId, score: this.score, hp: this.hp, combo: this.combo, credits: this.credits, typed: this.typed.map(({ wpm, accuracy, index }) => ({ wpm, accuracy, index })) })) await this.updateNow();
       checkUpdate();
       await this.playStage(i);
       if (i + 1 < STAGES.length) {
@@ -348,9 +351,10 @@ export class Game implements Arena {
   private async results(i: number, scoreAt: number) {
     const p = profile(), prev = p.sessions.at(-1) ?? null;
     const m = this.rec.metrics();
-    const bonus = Math.round(m.accuracy * 1000 + m.wpm * 10);
+    const bonus = stageBonus(m);
     this.score += bonus;
     const session = recordSession(this.rec, i, save.difficulty, this.score - scoreAt);
+    if (session) this.typed.push(session);
     const g = m.accuracy * 60 + Math.min(40, m.wpm * 0.7);
     const rank = g >= 92 ? 'S' : g >= 82 ? 'A' : g >= 70 ? 'B' : g >= 58 ? 'C' : 'D';
     this.audio.chime();
@@ -377,10 +381,10 @@ export class Game implements Arena {
 
   /** Kirim skor lalu tampilkan papan skor. */
   private async finishRun(stage: number) {
-    const last = profile().sessions.at(-1);
+    const mean = (k: keyof Typed) => this.typed.reduce((s, t) => s + t[k], 0) / Math.max(1, this.typed.length);
     const e: ScoreEntry = {
       id: newId(), name: save.player, score: Math.round(this.score), stage, difficulty: save.difficulty,
-      wpm: Math.min(300, Math.round((last?.wpm ?? 0) * 10) / 10), accuracy: last?.accuracy ?? 0, index: last?.index ?? 0, at: Date.now(),
+      wpm: Math.min(300, Math.round(mean('wpm') * 10) / 10), accuracy: mean('accuracy'), index: Math.round(mean('index')), at: Date.now(), v: 2,
     };
     await submitScore(e);
     await this.showBoard(e.id);
@@ -707,7 +711,8 @@ export class Game implements Arena {
       }
       this.reportStage('dead');
       const i = this.stage;
-      recordSession(this.rec, i, save.difficulty, Math.round(this.score));
+      const session = recordSession(this.rec, i, save.difficulty, Math.round(this.score));
+      if (session) this.typed.push(session);
       this.hud.show(false);
       await this.finishRun(i + 1);
       this.run.abort(new Aborted());

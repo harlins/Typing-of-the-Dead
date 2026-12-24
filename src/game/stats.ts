@@ -32,6 +32,9 @@ export interface Session extends Metrics {
 const PAUSE_MS = 2500;
 const DECAY = 0.85;
 /** Di bawah ini datanya terlalu sedikit untuk dicatat sebagai sesi. */
+/** Bonus akhir stage: kecepatan yang bersih dari salah ketik paling menentukan. Server memakai rumus yang sama (stageBonus di server/store.ts). */
+export const stageBonus = (m: { wpm: number; accuracy: number }) => Math.round(m.accuracy * 1000 + m.wpm * m.accuracy * 50);
+
 export const MIN_KEYS = 25;
 
 export const typingIndex = (wpm: number, accuracy: number, consistency: number): number =>
